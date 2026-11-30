@@ -134,7 +134,7 @@ export class LeadRepository {
         const query = `
              SELECT ${LEAD_JOIN_COLUMNS}, ${LEAD_RELATIONS_COLUMNS}
              FROM leads l
-             LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'lead' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = l.uid
+             LEFT JOIN LATERAL (SELECT note FROM notes WHERE module = 'lead' AND module_uid = l.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
              LEFT JOIN lead_statuses ls ON l.status_uid = ls.uid 
              LEFT JOIN lead_sources lsrc ON l.lead_source_uid = lsrc.uid
              LEFT JOIN users u ON l.assigned_to = u.uid
@@ -150,7 +150,7 @@ export class LeadRepository {
         const query = `
              SELECT ${LEAD_JOIN_COLUMNS}, ${LEAD_RELATIONS_COLUMNS}
              FROM leads l
-             LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'lead' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = l.uid
+             LEFT JOIN LATERAL (SELECT note FROM notes WHERE module = 'lead' AND module_uid = l.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
              LEFT JOIN lead_statuses ls ON l.status_uid = ls.uid 
              LEFT JOIN lead_sources lsrc ON l.lead_source_uid = lsrc.uid
              LEFT JOIN users u ON l.assigned_to = u.uid
@@ -212,7 +212,7 @@ export class LeadRepository {
         const result = await this.pool.query(
             `SELECT ${LEAD_JOIN_COLUMNS}, ${LEAD_RELATIONS_COLUMNS} 
              FROM leads l
-             LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'lead' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = l.uid
+             LEFT JOIN LATERAL (SELECT note FROM notes WHERE module = 'lead' AND module_uid = l.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
              LEFT JOIN lead_statuses ls ON l.status_uid = ls.uid 
              LEFT JOIN lead_sources lsrc ON l.lead_source_uid = lsrc.uid
              LEFT JOIN users u ON l.assigned_to = u.uid
@@ -251,7 +251,7 @@ export class LeadRepository {
         const result = await this.pool.query(
             `SELECT ${LEAD_JOIN_COLUMNS}, ${LEAD_RELATIONS_COLUMNS} 
              FROM leads l
-             LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'lead' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = l.uid
+             LEFT JOIN LATERAL (SELECT note FROM notes WHERE module = 'lead' AND module_uid = l.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
              LEFT JOIN lead_statuses ls ON l.status_uid = ls.uid 
              LEFT JOIN lead_sources lsrc ON l.lead_source_uid = lsrc.uid
              LEFT JOIN users u ON l.assigned_to = u.uid
@@ -871,7 +871,7 @@ export class LeadRepository {
         const dataQuery = `
             SELECT ${LEAD_JOIN_COLUMNS}, ${LEAD_RELATIONS_COLUMNS} 
             FROM leads l
-            LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'lead' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = l.uid
+            LEFT JOIN LATERAL (SELECT note FROM notes WHERE module = 'lead' AND module_uid = l.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
             LEFT JOIN lead_statuses ls ON l.status_uid = ls.uid 
             LEFT JOIN lead_sources lsrc ON l.lead_source_uid = lsrc.uid
             LEFT JOIN users u ON l.assigned_to = u.uid

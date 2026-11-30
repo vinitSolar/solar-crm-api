@@ -93,15 +93,10 @@ export class AuthService {
         const sessionUid = uuidv4();
         const tokens = generateTokenPair(user, sessionUid);
 
-        // Step 4.5: Store session in database
+        // Step 4.5 & 5 & 5.5: Store session, update last login, and register device token in parallel
         const expiresAt = this.parseExpiryToDate(env.JWT.REFRESH_EXPIRES_IN);
-        await this.authRepository.createSession(sessionUid, user.uid, tokens.refreshToken, expiresAt);
-
-        // Step 5: Update last login timestamp
-        await this.authRepository.updateLastLogin(user.uid);
-
-        // Step 5.5: Register mobile device token if provided
-        if (dto.deviceToken && dto.deviceType) {
+        const registerDeviceToken = async () => {
+            if (!dto.deviceToken || !dto.deviceType) return;
             try {
                 await this.deviceTokenRepository.upsertToken(
                     user.tenant_uid,
@@ -120,7 +115,13 @@ export class AuthService {
             } catch (deviceTokenErr) {
                 logger.error("Failed to register device token during login:", deviceTokenErr);
             }
-        }
+        };
+
+        await Promise.all([
+            this.authRepository.createSession(sessionUid, user.uid, tokens.refreshToken, expiresAt),
+            this.authRepository.updateLastLogin(user.uid),
+            registerDeviceToken(),
+        ]);
 
         // Step 6: Build and return response
         logger.info("Login successful", { userUid: user.uid, tenantUid: user.tenant_uid });

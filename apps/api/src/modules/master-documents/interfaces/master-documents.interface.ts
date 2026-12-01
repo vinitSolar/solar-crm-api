@@ -34,6 +34,7 @@ export interface IMasterDocumentTypeSafe {
   uid: string;
   name: string;
   category: number;
+  categoryName: string;
   description: string | null;
   allowedExtensions: string;
   allowMultiple: number;

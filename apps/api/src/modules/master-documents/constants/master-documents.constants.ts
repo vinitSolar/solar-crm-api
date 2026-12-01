@@ -75,3 +75,11 @@ export const VALID_MODULES = [
 ] as const;
 
 export const VALID_CATEGORIES = [1, 2, 3, 4, 5] as const;
+
+export const DOCUMENT_CATEGORY_LABELS: Record<number, string> = {
+  1: "Identity",
+  2: "Address",
+  3: "Financial",
+  4: "Technical",
+  5: "General",
+};

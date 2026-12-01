@@ -9,6 +9,7 @@ import type {
   IGroupedContextDocuments,
 } from "../interfaces/master-documents.interface.js";
 import { storageService } from "@packages/storage/index.js";
+import { DOCUMENT_CATEGORY_LABELS } from "../constants/master-documents.constants.js";
 
 // ============================================================
 // Master Document Type DTOs
@@ -21,6 +22,7 @@ export function toMasterDocumentTypeSafe(
     uid: type.uid,
     name: type.name,
     category: type.category,
+    categoryName: DOCUMENT_CATEGORY_LABELS[type.category] ?? String(type.category),
     description: type.description,
     allowedExtensions: type.allowedExtensions,
     allowMultiple: type.allowMultiple,

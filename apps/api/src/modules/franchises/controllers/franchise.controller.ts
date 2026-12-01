@@ -19,6 +19,19 @@ export class FranchiseController {
         this.franchiseService = franchiseService;
     }
 
+    checkAvailability = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const result = await this.franchiseService.checkAvailability(req.body ?? {});
+            res.status(200).json({
+                success: true,
+                message: "Availability checked",
+                data: result,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
     createFranchise = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const authReq = req as IAuthenticatedRequest;

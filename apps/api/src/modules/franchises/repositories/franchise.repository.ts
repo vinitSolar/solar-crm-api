@@ -208,6 +208,36 @@ export class FranchiseRepository {
     }
 
     /**
+     * Checks if an email is already registered as an owner email on an active franchise.
+     */
+    async checkIfOwnerEmailExists(email: string): Promise<boolean> {
+        const result = await this.pool.query(
+            `SELECT fod.id FROM franchise_owner_details fod
+             INNER JOIN tenants t ON t.uid = fod.tenant_uid
+             WHERE LOWER(fod.email) = LOWER($1) AND fod.is_deleted = 0 AND t.is_deleted = 0 AND t.is_active = 1
+             LIMIT 1`,
+            [email]
+        );
+        return result.rows.length > 0;
+    }
+
+    /**
+     * Checks if a mobile number is already registered on an active franchise tenant.
+     */
+    async findTenantByMobile(mobile: string): Promise<ITenant | null> {
+        const normalized = mobile.replace(/\D/g, "").slice(-10);
+        if (!normalized) return null;
+        const result = await this.pool.query(
+            `SELECT ${TENANT_COLUMNS} FROM tenants
+             WHERE RIGHT(REGEXP_REPLACE(COALESCE(mobile, ''), '\\D', '', 'g'), 10) = $1
+               AND type = $2 AND is_deleted = 0 AND is_active = 1
+             LIMIT 1`,
+            [normalized, TENANT_TYPE.FRANCHISE],
+        );
+        return result.rows.length > 0 ? (result.rows[0] as ITenant) : null;
+    }
+
+    /**
      * Gets a franchise (tenant with type=1) by UID.
      */
     async getFranchiseByUid(uid: string): Promise<ITenant | null> {
@@ -300,6 +330,7 @@ export class FranchiseRepository {
 
         const result = await this.pool.query(
             `SELECT ${TENANT_COLUMNS},
+                (SELECT fod.email FROM franchise_owner_details fod WHERE fod.tenant_uid = tenants.uid AND fod.is_deleted = 0 LIMIT 1) AS "ownerEmail",
                 (SELECT COUNT(*)::int FROM franchise_service_areas fsa WHERE fsa.tenant_uid::text = tenants.uid AND fsa.is_deleted = 0) AS "totalAssignedCities"
              FROM tenants
              WHERE ${whereClause}

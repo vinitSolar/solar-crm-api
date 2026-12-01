@@ -99,6 +99,8 @@ function createFranchiseRouter(): Router {
     // Apply authentication and Head Office authorization to all franchise routes
     router.use(authenticate, requireHeadOffice);
 
+    router.post("/check-availability", franchiseController.checkAvailability);
+
     /**
      * @swagger
      * /franchises/list:

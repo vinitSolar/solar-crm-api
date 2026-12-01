@@ -74,6 +74,60 @@ export class FranchiseService {
         }
     }
 
+    // ─── Availability Check ─────────────────────────────────────────
+
+    async checkAvailability(params: {
+        code?: string;
+        franchiseEmail?: string;
+        franchiseMobile?: string;
+        ownerEmail?: string;
+        excludeUid?: string;
+    }): Promise<{ fieldErrors: Record<string, string> }> {
+        const fieldErrors: Record<string, string> = {};
+        const excludeUid = params.excludeUid?.trim();
+
+        if (params.code?.trim() && !excludeUid) {
+            const existingCode = await this.franchiseRepository.findTenantByCode(params.code.trim().toUpperCase());
+            if (existingCode && existingCode.isDeleted === 0) {
+                fieldErrors.franchiseCode = "A franchise with this code already exists.";
+            }
+        }
+
+        if (params.franchiseEmail?.trim()) {
+            const email = params.franchiseEmail.trim().toLowerCase();
+            const existingEmailTenant = await this.franchiseRepository.findTenantByEmail(email);
+            if (existingEmailTenant && existingEmailTenant.uid !== excludeUid) {
+                fieldErrors.franchiseEmail = "A franchise with this email already exists.";
+            } else if (!excludeUid && (await this.franchiseRepository.checkIfUserEmailExists(email))) {
+                fieldErrors.franchiseEmail = "This email is already registered to a user in the system.";
+            }
+        }
+
+        if (params.franchiseMobile?.trim()) {
+            const mobile = params.franchiseMobile.replace(/\D/g, "").slice(-10);
+            if (mobile.length === 10) {
+                const existingMobileTenant = await this.franchiseRepository.findTenantByMobile(mobile);
+                if (existingMobileTenant && existingMobileTenant.uid !== excludeUid) {
+                    fieldErrors.franchiseMobile = "A franchise with this mobile number already exists.";
+                }
+            }
+        }
+
+        if (params.ownerEmail?.trim()) {
+            const ownerEmail = params.ownerEmail.trim().toLowerCase();
+            const existingOwnerTenant = await this.franchiseRepository.findTenantByEmail(ownerEmail);
+            if (existingOwnerTenant && existingOwnerTenant.uid !== excludeUid) {
+                fieldErrors.ownerEmail = "Owner email is already registered to a franchise.";
+            } else if (!excludeUid && (await this.franchiseRepository.checkIfOwnerEmailExists(ownerEmail))) {
+                fieldErrors.ownerEmail = "Owner email is already registered to a franchise.";
+            } else if (!excludeUid && (await this.franchiseRepository.checkIfUserEmailExists(ownerEmail))) {
+                fieldErrors.ownerEmail = "Owner email is already registered to a user in the system.";
+            }
+        }
+
+        return { fieldErrors };
+    }
+
     // ─── Create ─────────────────────────────────────────────────────
 
     async createFranchise(data: ICreateFranchiseRequest, createdBy: string): Promise<ICreateFranchiseResponse> {
@@ -97,6 +151,11 @@ export class FranchiseService {
         if (data.owner.email && data.owner.email !== data.franchise.email) {
             const existingOwnerTenant = await this.franchiseRepository.findTenantByEmail(data.owner.email);
             if (existingOwnerTenant) {
+                throw new CustomError("Owner email is already registered to a franchise.", 409);
+            }
+
+            const existingOwnerDetailEmail = await this.franchiseRepository.checkIfOwnerEmailExists(data.owner.email);
+            if (existingOwnerDetailEmail) {
                 throw new CustomError("Owner email is already registered to a franchise.", 409);
             }
 

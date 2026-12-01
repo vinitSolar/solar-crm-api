@@ -170,6 +170,17 @@ export class FranchiseRepository {
     }
 
     /**
+     * Frees up a soft-deleted tenant's unique code so a new franchise can reuse it.
+     */
+    async releaseDeletedTenantCode(client: PoolClient, uid: string, code: string): Promise<void> {
+        const archivedCode = `${code}__DEL_${Date.now()}`.slice(0, 100);
+        await client.query(
+            `UPDATE tenants SET code = $1 WHERE uid = $2 AND is_deleted = 1`,
+            [archivedCode, uid],
+        );
+    }
+
+    /**
      * Finds an active tenant by its email.
      * Only matches non-deleted, active franchises so that inactive ones don't block re-creation.
      */

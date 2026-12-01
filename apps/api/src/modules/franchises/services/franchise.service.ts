@@ -78,7 +78,7 @@ export class FranchiseService {
 
     async createFranchise(data: ICreateFranchiseRequest, createdBy: string): Promise<ICreateFranchiseResponse> {
         const existingTenant = await this.franchiseRepository.findTenantByCode(data.franchise.code);
-        if (existingTenant) {
+        if (existingTenant && existingTenant.isDeleted === 0) {
             throw new CustomError(FRANCHISE_MESSAGES.CODE_ALREADY_EXISTS, 409);
         }
 
@@ -110,6 +110,10 @@ export class FranchiseService {
 
         try {
             await client.query("BEGIN");
+
+            if (existingTenant && existingTenant.isDeleted === 1) {
+                await this.franchiseRepository.releaseDeletedTenantCode(client, existingTenant.uid, existingTenant.code);
+            }
 
             if (data.serviceAreaCityUids && data.serviceAreaCityUids.length > 0) {
                 const assignedCities = await this.franchiseRepository.checkCityAssignments(client, data.serviceAreaCityUids);

@@ -59,7 +59,20 @@ export class UserRepository {
 
         if (query.search) {
             params.push(`%${query.search}%`);
-            conditions.push(`(u.first_name ILIKE $${params.length} OR u.last_name ILIKE $${params.length} OR u.email ILIKE $${params.length})`);
+            conditions.push(`(u.first_name ILIKE $${params.length} OR u.last_name ILIKE $${params.length} OR (COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) ILIKE $${params.length} OR u.email ILIKE $${params.length} OR COALESCE(r.name, '') ILIKE $${params.length})`);
+        }
+
+        if (query.roleUid) {
+            params.push(query.roleUid);
+            conditions.push(`u.role_uid = $${params.length}`);
+        }
+        if (query.startDate) {
+            params.push(query.startDate);
+            conditions.push(`u.created_at::date >= $${params.length}::date`);
+        }
+        if (query.endDate) {
+            params.push(query.endDate);
+            conditions.push(`u.created_at::date <= $${params.length}::date`);
         }
 
         if (query.canSiteSurvey === 1) {
@@ -74,6 +87,18 @@ export class UserRepository {
             params.push(1);
             conditions.push(`r.can_sale = $${params.length}`);
         }
+
+        const dir = query.sortOrder === "ASC" ? "ASC" : "DESC";
+        const orderByClause =
+            query.sortBy === "firstName" || query.sortBy === "name"
+                ? `LOWER(COALESCE(u.first_name, '')) ${dir}, LOWER(COALESCE(u.last_name, '')) ${dir}`
+                : query.sortBy === "lastName"
+                    ? `LOWER(COALESCE(u.last_name, '')) ${dir}`
+                    : query.sortBy === "email"
+                        ? `LOWER(COALESCE(u.email, '')) ${dir}`
+                        : query.sortBy === "roleName"
+                            ? `LOWER(COALESCE(r.name, '')) ${dir}`
+                            : `u.created_at ${dir}`;
 
         const whereClause = conditions.join(" AND ");
 
@@ -100,7 +125,7 @@ export class UserRepository {
              LEFT JOIN roles r ON u.role_uid = r.uid
              ${ACTIVE_ASSIGNMENTS_JOIN_SQL}
              WHERE ${whereClause}
-             ORDER BY u.created_at DESC
+             ORDER BY ${orderByClause}
              LIMIT $${params.length - 1} OFFSET $${params.length}`,
             params
         );

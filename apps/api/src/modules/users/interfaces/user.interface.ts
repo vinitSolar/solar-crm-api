@@ -48,6 +48,11 @@ export interface IPaginationQuery {
     canSiteSurvey?: number;
     canInstallation?: number;
     canSale?: number;
+    roleUid?: string;
+    startDate?: string;
+    endDate?: string;
+    sortBy?: string;
+    sortOrder?: "ASC" | "DESC";
 }
 
 export interface IUserListResponse {

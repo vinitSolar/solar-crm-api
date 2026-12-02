@@ -14,6 +14,12 @@ export const getPaginatedUsersSchema = z.object({
         can_installation: z.number().int().min(0).max(1).optional(),
         canSale: z.number().int().min(0).max(1).optional(),
         can_sale: z.number().int().min(0).max(1).optional(),
+        roleUid: z.string().uuid().optional(),
+        role_uid: z.string().uuid().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        sortBy: z.enum(["createdAt", "firstName", "lastName", "name", "email", "roleName"]).optional(),
+        sortOrder: z.enum(["ASC", "DESC", "asc", "desc"]).optional(),
     })
 });
 

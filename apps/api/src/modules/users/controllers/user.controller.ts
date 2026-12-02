@@ -41,6 +41,22 @@ export class UserController {
             if (canSaleRaw !== undefined) {
                 query.canSale = Number(canSaleRaw);
             }
+            const roleUid = (req.body.roleUid ?? req.body.role_uid) as string | undefined;
+            if (roleUid) {
+                query.roleUid = roleUid;
+            }
+            if (req.body.startDate) {
+                query.startDate = String(req.body.startDate);
+            }
+            if (req.body.endDate) {
+                query.endDate = String(req.body.endDate);
+            }
+            if (req.body.sortBy) {
+                query.sortBy = String(req.body.sortBy);
+            }
+            if (req.body.sortOrder) {
+                query.sortOrder = String(req.body.sortOrder).toUpperCase() === "ASC" ? "ASC" : "DESC";
+            }
 
             const paginatedResponse = await this.userService.getUsersByTenant(authReq.tenantUid, query);
 

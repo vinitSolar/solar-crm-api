@@ -17,7 +17,8 @@
     "seed:location": "tsx packages/database/seeds/seed_locations_from_json.ts",
     "seed:all": "tsx packages/database/run-seed.ts && tsx packages/database/seeds/seed_locations_from_json.ts",
     "test:push": "tsx scripts/send-test-push.ts",
-    "db:clear-data": "tsx scripts/clear-operational-data.ts"
+    "db:clear-data": "tsx scripts/clear-operational-data.ts",
+    "db:reset-users-roles": "tsx scripts/reset-users-franchises-roles.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

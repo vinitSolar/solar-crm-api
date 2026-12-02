@@ -43,11 +43,11 @@ async function run() {
             WHERE name = 'GST Certificate' AND is_system = 1 AND tenant_uid IS NULL;
         `);
 
-        // Update Bank Cancelled Cheque
+        // Update Cancelled Cheque
         await pool.query(`
             UPDATE master_document_types 
-            SET applicable_modules = '{"finance"}'
-            WHERE name = 'Bank Cancelled Cheque' AND is_system = 1 AND tenant_uid IS NULL;
+            SET applicable_modules = '{"finance","subsidy_tracker"}'
+            WHERE name = 'Cancelled Cheque' AND is_system = 1 AND tenant_uid IS NULL;
         `);
 
         // Update Partnership Deed / COI

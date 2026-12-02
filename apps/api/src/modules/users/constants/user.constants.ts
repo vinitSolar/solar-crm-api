@@ -9,6 +9,7 @@ export const USER_MESSAGES = {
     RESTORED_SUCCESS: "User restored successfully",
     NOT_FOUND: "User not found",
     ALREADY_EXISTS: "User with this email already exists",
+    EMAIL_UNAVAILABLE: "Cannot create an account with this email. This email is already in use.",
     SYSTEM_USER_UPDATE_ERROR: "System users cannot be modified",
     SYSTEM_USER_DELETE_ERROR: "System users cannot be deleted",
     OWNER_USER_DELETE_ERROR: "Franchise owner cannot be deleted",

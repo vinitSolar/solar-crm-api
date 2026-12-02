@@ -112,9 +112,11 @@ export class UserService {
     }
 
     async createUser(tenantUid: string, data: ICreateUserRequest, createdBy: string): Promise<UserDTO> {
-        const existingUser = await this.userRepository.getUserByEmail(data.email, tenantUid);
+        const existingUser = await this.userRepository.getUserByEmailGlobal(data.email);
         if (existingUser) {
-            throw new CustomError(USER_MESSAGES.ALREADY_EXISTS, 400);
+            throw new CustomError(USER_MESSAGES.EMAIL_UNAVAILABLE, 400, [
+                { field: "email", message: USER_MESSAGES.EMAIL_UNAVAILABLE },
+            ]);
         }
 
         let hashedPassword = null;
@@ -127,8 +129,17 @@ export class UserService {
             password: hashedPassword
         };
 
-        const user = await this.userRepository.createUser(tenantUid, payload, createdBy);
-        return toUserDTO(user);
+        try {
+            const user = await this.userRepository.createUser(tenantUid, payload, createdBy);
+            return toUserDTO(user);
+        } catch (error: any) {
+            if (error?.code === "23505") {
+                throw new CustomError(USER_MESSAGES.EMAIL_UNAVAILABLE, 400, [
+                    { field: "email", message: USER_MESSAGES.EMAIL_UNAVAILABLE },
+                ]);
+            }
+            throw error;
+        }
     }
 
     async updateUser(uid: string, tenantUid: string, data: IUpdateUserRequest, updatedBy: string): Promise<UserDTO> {
@@ -137,10 +148,12 @@ export class UserService {
             throw new CustomError(USER_MESSAGES.NOT_FOUND, 404);
         }
 
-        if (data.email && data.email !== existingUser.email) {
-            const emailInUse = await this.userRepository.getUserByEmail(data.email, tenantUid);
-            if (emailInUse) {
-                throw new CustomError(USER_MESSAGES.ALREADY_EXISTS, 400);
+        if (data.email && data.email.toLowerCase() !== existingUser.email.toLowerCase()) {
+            const emailInUse = await this.userRepository.getUserByEmailGlobal(data.email);
+            if (emailInUse && emailInUse.uid !== uid) {
+                throw new CustomError(USER_MESSAGES.EMAIL_UNAVAILABLE, 400, [
+                    { field: "email", message: USER_MESSAGES.EMAIL_UNAVAILABLE },
+                ]);
             }
         }
 

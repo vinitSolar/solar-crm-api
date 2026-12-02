@@ -48,7 +48,7 @@ export const DEFAULT_SUBSIDY_RULES: IDefaultSubsidyRuleSeed[] = [
         requiredDocumentNames: [
             "Aadhaar Card",
             "Electricity Bill",
-            "Bank Cancelled Cheque",
+            "Cancelled Cheque",
             "Site Photo"
         ]
     },
@@ -90,7 +90,7 @@ export const DEFAULT_SUBSIDY_RULES: IDefaultSubsidyRuleSeed[] = [
         requiredDocumentNames: [
             "Aadhaar Card",
             "Electricity Bill",
-            "Bank Cancelled Cheque",
+            "Cancelled Cheque",
             "Site Photo"
         ]
     }

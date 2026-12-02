@@ -2677,15 +2677,20 @@ WITH new_docs AS (
     SELECT * FROM (VALUES 
         ('Electricity Bill', 2, 'Latest electricity bill from DISCOM', 'pdf,jpg,jpeg,png', 1, 1, '{"site_survey","discom"}', 1, 1),
         ('Aadhaar Card', 1, 'Government issued Aadhaar identity card', 'pdf,jpg,jpeg,png', 0, 1, '{"site_survey","project","subsidy_tracker","finance","discom"}', 2, 1),
-        ('PAN Card', 1, 'Permanent Account Number card', 'pdf,jpg,jpeg,png', 0, 1, '{"site_survey","project","finance","discom"}', 3, 1),
+        ('PAN Card', 1, 'Permanent Account Number card', 'pdf,jpg,jpeg,png', 0, 0, '{"site_survey","project","finance","discom"}', 3, 1),
         ('Site Photo', 5, 'Photos of the installation site', 'jpg,jpeg,png,webp', 1, 1, '{"site_survey"}', 4, 1),
-        ('Layout Drawing', 4, 'Layout Drawing of the site', 'pdf,dwg,dxf,jpg,png', 1, 0, '{"site_survey","project"}', 5, 1),
-        ('Datasheet', 4, 'Technical specification datasheet for the product', 'pdf,doc,docx', 0, 1, '{"product"}', 6, 1),
-        ('Warranty Certificate', 4, 'Warranty terms and guidelines', 'pdf,jpg,jpeg,png', 0, 0, '{"product"}', 7, 1),
-        ('Installation Manual', 4, 'Guide for installing and configuring the product', 'pdf', 0, 0, '{"product"}', 8, 1),
-        ('GST Certificate', 3, 'GST registration certificate', 'pdf,jpg,jpeg,png', 0, 1, '{"finance"}', 9, 1),
-        ('Bank Cancelled Cheque', 3, 'Cancelled cheque for bank verification', 'pdf,jpg,jpeg,png', 0, 1, '{"finance"}', 10, 1),
-        ('Partnership Deed / COI', 3, 'Company/firm registration certificate or Partnership Deed', 'pdf,jpg,jpeg,png', 0, 0, '{"finance"}', 11, 1)
+        ('Geo Tag Site Photo', 5, 'Geo-tagged photos of the installation site', 'jpg,jpeg,png,webp', 1, 1, '{"site_survey","project"}', 5, 1),
+        ('Layout Drawing', 4, 'Layout Drawing of the site', 'pdf,dwg,dxf,jpg,png', 1, 0, '{"site_survey","project"}', 6, 1),
+        ('Datasheet', 4, 'Technical specification datasheet for the product', 'pdf,doc,docx', 0, 1, '{"product"}', 7, 1),
+        ('Warranty Certificate', 4, 'Warranty terms and guidelines', 'pdf,jpg,jpeg,png', 0, 0, '{"product"}', 8, 1),
+        ('Installation Manual', 4, 'Guide for installing and configuring the product', 'pdf', 0, 0, '{"product"}', 9, 1),
+        ('GST Certificate', 3, 'GST registration certificate', 'pdf,jpg,jpeg,png', 0, 1, '{"finance"}', 10, 1),
+        ('Cancelled Cheque', 3, 'Cancelled cheque for bank verification', 'pdf,jpg,jpeg,png', 0, 1, '{"finance","subsidy_tracker"}', 11, 1),
+        ('Partnership Deed / COI', 3, 'Company/firm registration certificate or Partnership Deed', 'pdf,jpg,jpeg,png', 0, 0, '{"finance"}', 12, 1),
+        ('Application Acknowledgement', 5, 'DISCOM / solar portal application acknowledgement receipt', 'pdf,jpg,jpeg,png', 0, 0, '{"site_survey","project","subsidy_tracker","discom"}', 13, 1),
+        ('E-token', 5, 'DISCOM / portal e-token document', 'pdf,jpg,jpeg,png', 0, 0, '{"site_survey","project","subsidy_tracker","discom"}', 14, 1),
+        ('Feasibility Letter', 5, 'DISCOM technical feasibility approval letter', 'pdf,jpg,jpeg,png', 0, 0, '{"site_survey","project","subsidy_tracker","discom"}', 15, 1),
+        ('Net Metering Agreement', 5, 'Signed net metering agreement with DISCOM', 'pdf,jpg,jpeg,png', 0, 0, '{"site_survey","project","subsidy_tracker","discom"}', 16, 1)
     ) AS v(name, category, description, allowed_extensions, allow_multiple, is_required, applicable_modules, sort_order, is_common_for_all_modules)
 ),
 updated AS (
@@ -2723,10 +2728,11 @@ SET is_deleted = 1, is_active = 0
 WHERE is_system = 1 
   AND tenant_uid IS NULL
   AND name NOT IN (
-    'Electricity Bill', 'Aadhaar Card', 'PAN Card', 'Site Photo', 
+    'Electricity Bill', 'Aadhaar Card', 'PAN Card', 'Site Photo', 'Geo Tag Site Photo',
     'Layout Drawing', 'Datasheet', 'Warranty Certificate', 
-    'Installation Manual', 'GST Certificate', 'Bank Cancelled Cheque', 
-    'Partnership Deed / COI'
+    'Installation Manual', 'GST Certificate', 'Cancelled Cheque', 
+    'Partnership Deed / COI', 'Application Acknowledgement', 'E-token',
+    'Feasibility Letter', 'Net Metering Agreement'
   );
 
 

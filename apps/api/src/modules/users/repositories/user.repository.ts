@@ -247,6 +247,22 @@ export class UserRepository {
         return result.rows.length > 0 ? result.rows[0] : null;
     }
 
+    async getUserByEmailGlobal(email: string): Promise<IUser | null> {
+        const result = await this.pool.query(
+            `SELECT id, uid, tenant_uid as "tenantUid", role_uid as "roleUid", 
+                    first_name as "firstName", last_name as "lastName", email, password, 
+                    last_login as "lastLogin", is_active as "isActive", is_owner as "isOwner", is_deleted as "isDeleted", 
+                    created_at as "createdAt", updated_at as "updatedAt", created_by as "createdBy", 
+                    updated_by as "updatedBy", deleted_by as "deletedBy"
+             FROM users
+             WHERE LOWER(email) = LOWER($1)
+             LIMIT 1`,
+            [email]
+        );
+
+        return result.rows.length > 0 ? result.rows[0] : null;
+    }
+
     async createUser(tenantUid: string, data: ICreateUserRequest, createdBy: string): Promise<IUser> {
         const uid = uuidv4();
         const result = await this.pool.query(

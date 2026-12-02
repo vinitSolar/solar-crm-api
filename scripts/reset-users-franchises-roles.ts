@@ -107,19 +107,19 @@ async function run() {
     console.log(`🔒 Preserving Admin user(s): ${adminRes.rows.map((r) => r.email).join(", ")}\n`);
 
     const steps: Array<{ label: string; table: string; where: string; params: any[] }> = [
-      { label: "User Sessions", table: "user_sessions", where: "user_uid != ALL($1::varchar[])", params: [adminUids] },
-      { label: "Device Tokens", table: "device_tokens", where: "user_uid != ALL($1::varchar[])", params: [adminUids] },
-      { label: "User Menu Permissions", table: "user_menu_permissions", where: "user_uid != ALL($1::varchar[])", params: [adminUids] },
-      { label: "User Feature Permissions", table: "user_feature_permissions", where: "user_uid != ALL($1::varchar[])", params: [adminUids] },
-      { label: "Users", table: "users", where: "uid != ALL($1::varchar[])", params: [adminUids] },
-      { label: "Role Menu Permissions", table: "role_menu_permissions", where: "role_uid != ALL($1::varchar[])", params: [masterRoleUids] },
-      { label: "Role Feature Permissions", table: "role_feature_permissions", where: "role_uid != ALL($1::varchar[])", params: [masterRoleUids] },
-      { label: "Roles", table: "roles", where: "uid != ALL($1::varchar[])", params: [masterRoleUids] },
-      { label: "Franchise Owner Details", table: "franchise_owner_details", where: "tenant_uid != ALL($1::varchar[])", params: [headOfficeUids] },
-      { label: "Franchise Business Details", table: "franchise_business_details", where: "tenant_uid != ALL($1::varchar[])", params: [headOfficeUids] },
-      { label: "Franchise Documents", table: "franchise_documents", where: "tenant_uid != ALL($1::varchar[])", params: [headOfficeUids] },
-      { label: "Franchise Service Areas", table: "franchise_service_areas", where: "tenant_uid != ALL($1::varchar[])", params: [headOfficeUids] },
-      { label: "Franchise Tenants", table: "tenants", where: "uid != ALL($1::varchar[])", params: [headOfficeUids] },
+      { label: "User Sessions", table: "user_sessions", where: "user_uid::text != ALL($1::text[])", params: [adminUids] },
+      { label: "Device Tokens", table: "device_tokens", where: "user_uid::text != ALL($1::text[])", params: [adminUids] },
+      { label: "User Menu Permissions", table: "user_menu_permissions", where: "user_uid::text != ALL($1::text[])", params: [adminUids] },
+      { label: "User Feature Permissions", table: "user_feature_permissions", where: "user_uid::text != ALL($1::text[])", params: [adminUids] },
+      { label: "Users", table: "users", where: "uid::text != ALL($1::text[])", params: [adminUids] },
+      { label: "Role Menu Permissions", table: "role_menu_permissions", where: "role_uid::text != ALL($1::text[])", params: [masterRoleUids] },
+      { label: "Role Feature Permissions", table: "role_feature_permissions", where: "role_uid::text != ALL($1::text[])", params: [masterRoleUids] },
+      { label: "Roles", table: "roles", where: "uid::text != ALL($1::text[])", params: [masterRoleUids] },
+      { label: "Franchise Owner Details", table: "franchise_owner_details", where: "tenant_uid::text != ALL($1::text[])", params: [headOfficeUids] },
+      { label: "Franchise Business Details", table: "franchise_business_details", where: "tenant_uid::text != ALL($1::text[])", params: [headOfficeUids] },
+      { label: "Franchise Documents", table: "franchise_documents", where: "tenant_uid::text != ALL($1::text[])", params: [headOfficeUids] },
+      { label: "Franchise Service Areas", table: "franchise_service_areas", where: "tenant_uid::text != ALL($1::text[])", params: [headOfficeUids] },
+      { label: "Franchise Tenants", table: "tenants", where: "uid::text != ALL($1::text[])", params: [headOfficeUids] },
     ];
 
     for (const step of steps) {

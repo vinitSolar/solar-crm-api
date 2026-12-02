@@ -14,6 +14,7 @@ export interface IUser {
     password: string | null;
     last_login: Date | null;
     is_active: number;
+    is_owner?: number;
     is_deleted: number;
     created_at: Date;
     updated_at: Date;
@@ -53,6 +54,7 @@ export interface IUserSafe {
     email: string | null;
     lastLogin: Date | null;
     isActive: number;
+    isOwner?: number;
 }
 
 /**

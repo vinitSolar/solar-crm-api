@@ -53,6 +53,7 @@ export function sanitizeUser(user: IUser): IUserSafe {
         email: user.email,
         lastLogin: user.last_login,
         isActive: user.is_active,
+        isOwner: user.is_owner ?? 0,
     };
 }
 

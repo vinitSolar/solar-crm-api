@@ -33,7 +33,7 @@ export class AuthRepository {
         const query = `
             SELECT id, uid, tenant_uid, role_uid, first_name, last_name,
                    email, password, last_login,
-                   is_active, is_deleted, created_at, updated_at,
+                   is_active, is_owner, is_deleted, created_at, updated_at,
                    created_by, updated_by, deleted_by
             FROM users
             WHERE LOWER(email) = LOWER($1)
@@ -65,7 +65,7 @@ export class AuthRepository {
         const query = `
             SELECT id, uid, tenant_uid, role_uid, first_name, last_name,
                    email, password, last_login,
-                   is_active, is_deleted, created_at, updated_at,
+                   is_active, is_owner, is_deleted, created_at, updated_at,
                    created_by, updated_by, deleted_by
             FROM users
             WHERE uid = $1

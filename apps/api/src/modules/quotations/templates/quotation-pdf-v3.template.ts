@@ -1,4 +1,5 @@
 import type { IQuotationPdfData } from './quotation-pdf.template.js';
+import { calculateQuotationPricing } from '../utils/quotation-pricing.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -528,42 +529,19 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     : (franchise.logo ? `<img src="${franchise.logo}" alt="${franchise.name}" class="page-top-logo" />` : `<div class="logo-slot">${franchise.name.substring(0, 2).toUpperCase()}</div>`);
 
   // Build 2-column Proposal Pricing Breakdown matching Sunselect Theme & Exact Flow
-  // Build 2-column Proposal Pricing Breakdown matching Sunselect Theme & Exact Flow
-  const packageItems = items.filter(i => !i.isExtra);
-  const extraItems = items.filter(i => Boolean(i.isExtra));
+  const activeSubsidies = (subsidy && subsidy.showSubsidy && Array.isArray(subsidy.subsidyData))
+    ? subsidy.subsidyData.filter(sub => Number(sub?.amount) > 0)
+    : [];
 
-  // 1. Extra products gross total
-  const extraProductsGross = extraItems.reduce((sum, i) => sum + (Number(i.lineTotal) || 0), 0);
-
-  // 2. Extra charge value from quotation.extra
-  const rawExtraValue = quotation.extra && !isNaN(Number(quotation.extra.value))
-    ? Number(quotation.extra.value)
-    : 0;
-
-  // 3. Determine Gross Package Price:
-  // Quotation subtotal in CRM includes package price + extra products.
-  // We subtract extra products gross total so the package row shows only the package price.
-  let grossPackagePrice = 0;
-  if (quotation.packageRecommendedPrice && Number(quotation.packageRecommendedPrice) > 0) {
-    grossPackagePrice = Number(quotation.packageRecommendedPrice);
-  } else if (
-    Number(quotation.grandTotal) > 0 &&
-    Number(quotation.subtotal) > 0 &&
-    Math.abs(Number(quotation.subtotal) + Number(quotation.gstAmount || 0) + rawExtraValue - Number(quotation.grandTotal)) <= 5 &&
-    Number(quotation.grandTotal) <= Number(quotation.subtotal) + Number(quotation.gstAmount || 0) + rawExtraValue
-  ) {
-    grossPackagePrice = Math.max(0, Number(quotation.grandTotal) - extraProductsGross - rawExtraValue);
-  } else if (Number(quotation.subtotal) > 0) {
-    let baseSub = Number(quotation.subtotal) - extraProductsGross;
-    if (rawExtraValue > 0 && Math.abs(Number(quotation.subtotal) - (Number(quotation.grandTotal) || 0)) <= 10 && baseSub > rawExtraValue) {
-      baseSub -= rawExtraValue;
-    }
-    grossPackagePrice = Math.max(0, baseSub);
-  } else if (Number(quotation.grandTotal) > 0) {
-    grossPackagePrice = Math.max(0, Number(quotation.grandTotal) - extraProductsGross - rawExtraValue);
-  } else if (packageItems.length > 0) {
-    grossPackagePrice = packageItems.reduce((sum, i) => sum + (Number(i.lineTotal) || 0), 0);
-  }
+  const pricing = calculateQuotationPricing({
+    hasPackage: quotation.hasPackage ?? Boolean(quotation.packageRecommendedPrice && Number(quotation.packageRecommendedPrice) > 0),
+    packageRecommendedPrice: quotation.packageRecommendedPrice ?? null,
+    packageGst: quotation.packageGst ?? null,
+    items,
+    extra: quotation.extra ?? null,
+    discount: quotation.discount ?? 0,
+    subsidyData: activeSubsidies
+  });
 
   interface IPricingRow {
     description: string;
@@ -576,114 +554,38 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     isBoldText?: boolean | undefined;
   }
 
-  // First process extra items and extra charge to know their base amounts and extra GST
-  let totalExtraAmount = 0;
-  let totalExtraGst = 0;
-  const extraTitlesAdded = new Set<string>();
   let hasNetMeteringItem = false;
   const extraPricingRows: IPricingRow[] = [];
 
-  // Extra items from quotation items array
-  extraItems.forEach(item => {
-    extraTitlesAdded.add(item.productName.trim().toLowerCase());
+  pricing.extraItems.forEach(item => {
     if (/net[\s-]?meter/i.test(item.productName) || /net[\s-]?meter/i.test(item.description || '')) {
       hasNetMeteringItem = true;
     }
-
-    // Only apply GST to extra item if its own gstPercentage is specified and > 0 (NEVER inherit package GST)
-    const itemGstPct = Number(item.gstPercentage) > 0 ? Number(item.gstPercentage) : 0;
-
-    let itemBaseAmount: number;
-    let itemGst: number;
-
-    if (itemGstPct > 0) {
-      itemBaseAmount = Math.round(item.lineTotal / (1 + (itemGstPct / 100)));
-      itemGst = item.lineTotal - itemBaseAmount;
-    } else {
-      itemBaseAmount = item.lineTotal;
-      itemGst = 0;
-    }
-
-    totalExtraAmount += itemBaseAmount;
-    totalExtraGst += itemGst;
 
     const subDesc = item.description || (item.quantity && item.quantity > 1 ? `Qty: ${item.quantity} ${item.unitName || 'Nos'}` : undefined);
 
     extraPricingRows.push({
       description: item.productName,
       subDescription: subDesc,
-      amount: formatPrice(itemBaseAmount)
+      amount: formatPrice(item.baseAmount)
     });
   });
 
-  // Extra charge from quotation.extra if present and not already added from extraItems
-  if (quotation.extra && quotation.extra.value !== undefined && quotation.extra.value !== null && quotation.extra.value !== "") {
-    const extraVal = Number(quotation.extra.value);
-    const normalizedTitle = (quotation.extra.title || '').trim().toLowerCase();
-    const alreadyAdded = Boolean(normalizedTitle && extraTitlesAdded.has(normalizedTitle));
-
-    if (/net[\s-]?meter/i.test(quotation.extra.title || '') || /net[\s-]?meter/i.test(quotation.extra.description || '')) {
+  if (pricing.extraCharge) {
+    if (/net[\s-]?meter/i.test(pricing.extraCharge.title) || /net[\s-]?meter/i.test(pricing.extraCharge.description || '')) {
       hasNetMeteringItem = true;
     }
 
-    if (!alreadyAdded && !isNaN(extraVal) && extraVal > 0) {
-      // ONLY apply GST to extra charge if quotation.extra.isGstApplied is explicitly true (NEVER inherit package GST)
-      const isExtraGstApplied = Boolean(quotation.extra.isGstApplied);
-      const extraGstPct = isExtraGstApplied ? Number(quotation.extra.gstPercentage || 18) : 0;
-
-      let displayedExtraAmount: number;
-      let extraGstAmount: number;
-
-      if (isExtraGstApplied && extraGstPct > 0) {
-        displayedExtraAmount = Math.round(extraVal / (1 + (extraGstPct / 100)));
-        extraGstAmount = extraVal - displayedExtraAmount;
-      } else {
-        displayedExtraAmount = extraVal;
-        extraGstAmount = 0;
-      }
-
-      totalExtraAmount += displayedExtraAmount;
-      totalExtraGst += extraGstAmount;
-
-      const title = quotation.extra.title || 'Extra Charges';
-
-      extraPricingRows.push({
-        description: title,
-        subDescription: quotation.extra.description || undefined,
-        amount: formatPrice(displayedExtraAmount)
-      });
-    }
+    extraPricingRows.push({
+      description: pricing.extraCharge.title,
+      subDescription: pricing.extraCharge.description || undefined,
+      amount: formatPrice(pricing.extraCharge.baseAmount)
+    });
   }
 
-  // 4. Determine Package GST:
-  // Package GST is applied if quotation.packageGst > 0 OR quotation.gstAmount > 0
-  const isPackageGstApplied = Boolean(
-    (quotation.packageGst !== null && quotation.packageGst !== undefined && Number(quotation.packageGst) > 0) ||
-    (quotation.gstAmount !== null && quotation.gstAmount !== undefined && Number(quotation.gstAmount) > 0)
-  );
-
-  let displayedPackageAmount: number;
-  let packageGstAmount: number;
-
-  if (isPackageGstApplied) {
-    if (quotation.packageGst !== null && quotation.packageGst !== undefined && Number(quotation.packageGst) > 0) {
-      const packageGstPct = Number(quotation.packageGst);
-      displayedPackageAmount = Math.round(grossPackagePrice / (1 + (packageGstPct / 100)));
-      packageGstAmount = grossPackagePrice - displayedPackageAmount;
-    } else if (quotation.gstAmount !== null && quotation.gstAmount !== undefined && Number(quotation.gstAmount) > 0) {
-      // If total quotation.gstAmount is recorded in DB:
-      // Package GST is total quotation.gstAmount minus any extra charges GST
-      const knownTotalGst = Number(quotation.gstAmount);
-      packageGstAmount = Math.max(0, knownTotalGst - totalExtraGst);
-      displayedPackageAmount = Math.max(0, grossPackagePrice - packageGstAmount);
-    } else {
-      displayedPackageAmount = grossPackagePrice;
-      packageGstAmount = 0;
-    }
-  } else {
-    displayedPackageAmount = grossPackagePrice;
-    packageGstAmount = 0;
-  }
+  const displayedPackageAmount = pricing.hasPackage && pricing.packageBaseAmount > 0
+    ? pricing.packageBaseAmount
+    : pricing.standaloneBaseTotal;
 
   const systemTitle = quotation.packageName
     ? quotation.packageName
@@ -691,14 +593,30 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
 
   const pricingRows: IPricingRow[] = [];
 
-  // 1. Package Row (Shows only the isolated package price)
-  pricingRows.push({
-    description: systemTitle,
-    subDescription: quotation.packageDescription || undefined,
-    amount: formatPrice(displayedPackageAmount)
-  });
+  // 1. Package / Standalone System Row
+  if (pricing.hasPackage || quotation.packageName || (pricing.standaloneItems.length > 0 && displayedPackageAmount > 0) || extraPricingRows.length === 0) {
+    if (!pricing.hasPackage && !quotation.packageName && pricing.standaloneItems.length > 0) {
+      pricing.standaloneItems.forEach(item => {
+        if (/net[\s-]?meter/i.test(item.productName) || /net[\s-]?meter/i.test(item.description || '')) {
+          hasNetMeteringItem = true;
+        }
+        const subDesc = item.description || (item.quantity && item.quantity > 1 ? `Qty: ${item.quantity} ${item.unitName || 'Nos'}` : undefined);
+        pricingRows.push({
+          description: item.productName,
+          subDescription: subDesc,
+          amount: formatPrice(item.baseAmount)
+        });
+      });
+    } else {
+      pricingRows.push({
+        description: systemTitle,
+        subDescription: quotation.packageDescription || undefined,
+        amount: formatPrice(displayedPackageAmount)
+      });
+    }
+  }
 
-  // 2. Extra items rows
+  // 2. Extra items & extra charge rows
   pricingRows.push(...extraPricingRows);
 
   // 3. Net-Metering Cost (Rendered as As Actual To Be Paid By The Customer)
@@ -711,8 +629,8 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     });
   }
 
-  // 4. GST: Deducted from package and extra, shown here if GST is applied
-  const totalGstAmount = packageGstAmount + totalExtraGst;
+  // 4. Total GST across package, extra items, and extra charge
+  const totalGstAmount = pricing.gstAmount;
   if (totalGstAmount > 0) {
     pricingRows.push({
       description: 'GST',
@@ -721,16 +639,16 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   }
 
   // Special Discount if any
-  if (quotation.discount && quotation.discount > 0) {
+  if (pricing.discount > 0) {
     pricingRows.push({
       description: 'Special Discount',
-      amount: `- ${formatPrice(quotation.discount)}`,
+      amount: `- ${formatPrice(pricing.discount)}`,
       isNegative: true
     });
   }
 
   // 5. Grand Total Cost Of The Project
-  const grandTotalAmount = displayedPackageAmount + totalExtraAmount + totalGstAmount - (quotation.discount || 0);
+  const grandTotalAmount = pricing.grandTotal;
   pricingRows.push({
     description: 'Grand Total Cost Of The Project',
     amount: formatPrice(grandTotalAmount),
@@ -738,14 +656,10 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   });
 
   // 6. Subsidy: only subsidy name (omit 0 / non-applicable subsidies)
-  let subsidyAmount = 0;
-  const activeSubsidies = (subsidy && subsidy.showSubsidy && Array.isArray(subsidy.subsidyData))
-    ? subsidy.subsidyData.filter(sub => Number(sub?.amount) > 0)
-    : [];
+  const subsidyAmount = pricing.subsidyTotal;
   if (activeSubsidies.length > 0) {
     activeSubsidies.forEach(sub => {
       const amount = Number(sub.amount);
-      subsidyAmount += amount;
       pricingRows.push({
         description: sub.name || 'Subsidy',
         amount: `- ${formatPrice(amount)}`,
@@ -760,7 +674,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   }
 
   // 7. Final Effective Cost to Customer After Subsidy
-  const finalCost = Math.max(0, grandTotalAmount - subsidyAmount);
+  const finalCost = pricing.netCustomerCost;
   pricingRows.push({
     description: 'Final Effective Cost to Customer After Subsidy',
     amount: formatPrice(finalCost),

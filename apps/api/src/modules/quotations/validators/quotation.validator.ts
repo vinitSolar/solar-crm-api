@@ -17,16 +17,16 @@ export const createQuotationSchema = z.object({
         validTill: z.string().min(1, QUOTATION_VALIDATION_MESSAGES.VALID_TILL_REQUIRED),
         notes: z.string().max(1000, QUOTATION_VALIDATION_MESSAGES.NOTES_MAX).optional().nullable(),
         packageUid: z.string().uuid(QUOTATION_VALIDATION_MESSAGES.INVALID_UID).optional(),
-        subtotal: z.number().nonnegative(),
+        subtotal: z.number().nonnegative().optional(),
         gstAmount: z.number().nonnegative().optional().default(0),
-        grandTotal: z.number().nonnegative(),
+        grandTotal: z.number().nonnegative().optional(),
         discount: z.number().nonnegative().optional().default(0),
         subsidyData: z.array(z.object({
             uid: z.string().uuid(),
             name: z.string().min(1),
             amount: z.number().nonnegative()
         })).optional(),
-        netCustomerCost: z.number().nonnegative(),
+        netCustomerCost: z.number().nonnegative().optional(),
         extra: quotationExtraSchema,
         packageProducts: z.array(z.object({
             productUid: z.string().uuid(),

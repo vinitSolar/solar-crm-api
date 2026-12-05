@@ -140,14 +140,14 @@ export interface ICreateQuotationRequest {
     validTill: string; // ISO date string (YYYY-MM-DD)
     notes?: string;
     packageUid?: string;
-    subtotal: number;
+    subtotal?: number;
     gstAmount?: number;
-    grandTotal: number;
+    grandTotal?: number;
     discount?: number;
     subsidyData?: ISubsidyData[];
-    netCustomerCost: number;
+    netCustomerCost?: number;
     extra?: IQuotationExtra | null;
-    packageProducts: ICreateQuotationItemRequest[];
+    packageProducts?: ICreateQuotationItemRequest[];
     extraProducts?: ICreateQuotationItemRequest[];
     scopeOfWork?: ICreateQuotationScopeOfWorkRequest[];
     extraScopeOfWork?: ICreateQuotationScopeOfWorkRequest[];

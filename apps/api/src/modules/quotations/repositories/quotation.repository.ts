@@ -217,6 +217,31 @@ export class QuotationRepository {
         return result.rows.map(row => this.mapItemToCamelCase(row));
     }
 
+    async findPackagePricingDetails(packageUid: string): Promise<{
+        uid: string;
+        name: string;
+        description: string | null;
+        gst: number | null;
+        recommendedPrice: number;
+    } | null> {
+        const query = `
+            SELECT uid, name, description, gst, recomended_price
+            FROM packages
+            WHERE uid = $1
+            LIMIT 1
+        `;
+        const result = await this.pool.query(query, [packageUid]);
+        if (result.rows.length === 0) return null;
+        const row = result.rows[0];
+        return {
+            uid: row.uid,
+            name: row.name,
+            description: row.description ?? null,
+            gst: row.gst !== null && row.gst !== undefined ? Number(row.gst) : null,
+            recommendedPrice: row.recomended_price !== null && row.recomended_price !== undefined ? Number(row.recomended_price) : 0
+        };
+    }
+
     async findProductsByPackageUid(packageUid: string): Promise<IQuotationItem[]> {
         const query = `
             SELECT 

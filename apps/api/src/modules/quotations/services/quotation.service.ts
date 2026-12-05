@@ -29,6 +29,7 @@ import { notificationService, NOTIFICATION_CHANNEL, NOTIFICATION_TEMPLATE } from
 import { calculateDynamicRuleSubsidy, calculateCentralSuryaGharSubsidy } from "../../state-subsidy-rules/utils/subsidy-calculator.js";
 import { statusEventBus, STATUS_EVENTS } from "../../automation/index.js";
 import { CustomerHistoryService } from "../../customer-history/index.js";
+import { calculateQuotationPricing, roundCurrency } from "../utils/quotation-pricing.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -135,11 +136,114 @@ export class QuotationService {
     private readonly termsConditionRepo: QuotationTermsConditionRepository;
     private readonly customerHistoryService: CustomerHistoryService;
 
-    constructor() {
-        this.repository = new QuotationRepository();
-        this.scopeOfWorkRepo = new QuotationScopeOfWorkRepository();
-        this.termsConditionRepo = new QuotationTermsConditionRepository();
-        this.customerHistoryService = new CustomerHistoryService(pool);
+    constructor(deps?: {
+        repository?: QuotationRepository;
+        scopeOfWorkRepo?: QuotationScopeOfWorkRepository;
+        termsConditionRepo?: QuotationTermsConditionRepository;
+        customerHistoryService?: CustomerHistoryService;
+    }) {
+        this.repository = deps?.repository ?? new QuotationRepository();
+        this.scopeOfWorkRepo = deps?.scopeOfWorkRepo ?? new QuotationScopeOfWorkRepository();
+        this.termsConditionRepo = deps?.termsConditionRepo ?? new QuotationTermsConditionRepository();
+        this.customerHistoryService = deps?.customerHistoryService ?? new CustomerHistoryService(pool);
+    }
+
+    private async resolvePreparedItems(
+        client: PoolClient,
+        packageProductsInput: Array<{
+            productUid: string;
+            quantity: number;
+            productName?: string;
+            pricePerUnit?: number;
+            gstPercentage?: number;
+            description?: string | null;
+            brandName?: string;
+            unitName?: string;
+        }>,
+        extraProductsInput: Array<{
+            productUid: string;
+            quantity: number;
+            productName?: string;
+            pricePerUnit?: number;
+            gstPercentage?: number;
+            description?: string | null;
+        }>
+    ): Promise<Array<{
+        productUid: string;
+        productName: string;
+        brandName: string;
+        unitName: string;
+        quantity: number;
+        pricePerUnit: number;
+        gstPercentage: number;
+        lineTotal: number;
+        description: string | null;
+        isExtra: number;
+    }>> {
+        const allProducts = [
+            ...packageProductsInput.map(p => ({ ...p, isExtra: 0 })),
+            ...extraProductsInput.map(p => ({ ...p, isExtra: 1 }))
+        ];
+
+        if (allProducts.length === 0) {
+            throw new CustomError("Quotation must have at least one product.", 400);
+        }
+
+        const uniqueProductUids = Array.from(new Set(allProducts.map(p => p.productUid)));
+        const catalogProductsList = await this.repository.getCatalogProductsDetails(uniqueProductUids);
+        const catalogProductsMap = new Map(catalogProductsList.map(cp => [cp.productUid, cp]));
+
+        const resolved: Array<{
+            productUid: string;
+            productName: string;
+            brandName: string;
+            unitName: string;
+            quantity: number;
+            pricePerUnit: number;
+            gstPercentage: number;
+            lineTotal: number;
+            description: string | null;
+            isExtra: number;
+        }> = [];
+
+        for (const itemInput of allProducts) {
+            let productName = itemInput.productName;
+            let pricePerUnit = itemInput.pricePerUnit;
+            let gstPercentage = itemInput.gstPercentage;
+            let brandName = (itemInput as any).brandName ?? "Generic";
+            let unitName = (itemInput as any).unitName ?? "Units";
+
+            const catalogProduct = catalogProductsMap.get(itemInput.productUid);
+            if (catalogProduct) {
+                productName = productName ?? catalogProduct.name;
+                pricePerUnit = pricePerUnit ?? catalogProduct.pricePerUnit;
+                gstPercentage = gstPercentage ?? catalogProduct.gstPercentage;
+                brandName = catalogProduct.brandName;
+                unitName = catalogProduct.unitName;
+            }
+
+            if (!productName || pricePerUnit === undefined || gstPercentage === undefined) {
+                const errorMsg = await this.checkMissingProductDetails(client, itemInput.productUid);
+                throw new CustomError(errorMsg, 400);
+            }
+
+            const lineTotal = roundCurrency(itemInput.quantity * pricePerUnit);
+
+            resolved.push({
+                productUid: itemInput.productUid,
+                productName,
+                brandName,
+                unitName,
+                quantity: itemInput.quantity,
+                pricePerUnit,
+                gstPercentage,
+                lineTotal,
+                description: itemInput.description ?? null,
+                isExtra: itemInput.isExtra
+            });
+        }
+
+        return resolved;
     }
 
     async create(tenantUid: string, data: ICreateQuotationRequest, createdBy: string): Promise<SafeQuotationResponse> {
@@ -176,37 +280,33 @@ export class QuotationService {
                 nextQuoteNumber = `QT-${dateStr}0001`;
             }
 
-            // 3. Create basic quotation
-            const payload: {
-                leadUid: string;
-                packageUid?: string;
-                subtotal: number;
-                gstAmount: number;
-                grandTotal: number;
-                discount: number;
-                subsidyData?: any[];
-                netCustomerCost: number;
-                quotationNumber: string;
-                systemSize: number;
-                validTill: string;
-                status?: number;
-                notes?: string | null;
-                extra?: any | null;
-            } = {
-                leadUid: data.leadUid,
-                subtotal: data.subtotal,
-                gstAmount: data.gstAmount ?? 0,
-                grandTotal: data.grandTotal,
-                discount: data.discount ?? 0,
-                netCustomerCost: data.netCustomerCost,
-                quotationNumber: nextQuoteNumber,
-                systemSize: systemSize,
-                validTill: data.validTill,
-                status: 0,
-                notes: data.notes ?? null,
-                extra: data.extra ?? null
-            };
-            if (data.packageUid !== undefined) payload.packageUid = data.packageUid;
+            // 3. Resolve package, products, and subsidies before pricing calculation
+            const packageDetails = data.packageUid
+                ? await this.repository.findPackagePricingDetails(data.packageUid)
+                : null;
+            if (data.packageUid && !packageDetails) {
+                throw new CustomError("Selected package was not found.", 400);
+            }
+
+            let packageProducts = data.packageProducts || [];
+            if (data.packageUid && packageProducts.length === 0) {
+                const dbPkgProducts = await this.repository.findProductsByPackageUid(data.packageUid);
+                packageProducts = dbPkgProducts.map(r => ({
+                    productUid: r.productUid,
+                    quantity: Number(r.quantity),
+                    productName: r.productName,
+                    pricePerUnit: Number(r.pricePerUnit),
+                    gstPercentage: Number(r.gstPercentage),
+                    ...(r.description !== null && r.description !== undefined ? { description: r.description } : {})
+                }));
+            }
+
+            const resolvedItems = await this.resolvePreparedItems(
+                client,
+                packageProducts,
+                data.extraProducts || []
+            );
+
             let subsidyData = data.subsidyData;
             if ((!subsidyData || subsidyData.length === 0) && systemSize > 0) {
                 const rules = await this.repository.getActiveSubsidyRulesForState(lead?.state || null);
@@ -260,88 +360,57 @@ export class QuotationService {
 
                 subsidyData = calculatedItems;
             }
-            if (subsidyData !== undefined) {
-                const positiveSubsidies = subsidyData.filter((item: any) => Number(item?.amount) > 0);
-                payload.subsidyData = positiveSubsidies;
-                const totalSub = positiveSubsidies.reduce((acc: number, item: any) => acc + (Number(item.amount) || 0), 0);
-                if (payload.netCustomerCost === undefined || payload.netCustomerCost === 0) {
-                    payload.netCustomerCost = Math.max(0, payload.grandTotal - totalSub);
-                }
-            }
+
+            const positiveSubsidies = (subsidyData ?? []).filter((item: any) => Number(item?.amount) > 0);
+
+            // 4. Authoritatively compute quotation pricing on the backend
+            const pricing = calculateQuotationPricing({
+                hasPackage: Boolean(data.packageUid),
+                packageRecommendedPrice: packageDetails?.recommendedPrice ?? null,
+                packageGst: packageDetails?.gst ?? null,
+                items: resolvedItems,
+                extra: data.extra ?? null,
+                discount: data.discount ?? 0,
+                subsidyData: positiveSubsidies
+            });
+
+            const payload: {
+                leadUid: string;
+                packageUid?: string;
+                subtotal: number;
+                gstAmount: number;
+                grandTotal: number;
+                discount: number;
+                subsidyData?: any[];
+                netCustomerCost: number;
+                quotationNumber: string;
+                systemSize: number;
+                validTill: string;
+                status?: number;
+                notes?: string | null;
+                extra?: any | null;
+            } = {
+                leadUid: data.leadUid,
+                subtotal: pricing.subtotal,
+                gstAmount: pricing.gstAmount,
+                grandTotal: pricing.grandTotal,
+                discount: pricing.discount,
+                subsidyData: positiveSubsidies,
+                netCustomerCost: pricing.netCustomerCost,
+                quotationNumber: nextQuoteNumber,
+                systemSize: systemSize,
+                validTill: data.validTill,
+                status: 0,
+                notes: data.notes ?? null,
+                extra: data.extra ?? null
+            };
+            if (data.packageUid !== undefined) payload.packageUid = data.packageUid;
 
             const quotation = await this.repository.create(client, tenantUid, payload, createdBy);
 
-            // 4. Resolve and save products snapshot
-            let packageProducts = data.packageProducts || [];
-            if (data.packageUid && packageProducts.length === 0) {
-                const pkgQuery = `
-                    SELECT pp.product_uid, pp.quantity, pp.remarks, p.name, p.price_per_unit, p.gst_percentage
-                    FROM package_products pp
-                    JOIN products p ON p.uid::text = pp.product_uid::text
-                    WHERE pp.package_uid = $1 AND pp.is_deleted = false AND p.is_deleted = 0
-                `;
-                const pkgResult = await client.query(pkgQuery, [data.packageUid]);
-                packageProducts = pkgResult.rows.map(r => ({
-                    productUid: r.product_uid,
-                    quantity: Number(r.quantity),
-                    productName: r.name,
-                    pricePerUnit: Number(r.price_per_unit),
-                    gstPercentage: Number(r.gst_percentage),
-                    description: r.remarks
-                }));
-            }
-
-            const allProducts = [
-                ...packageProducts.map(p => ({ ...p, isExtra: 0 })),
-                ...(data.extraProducts || []).map(p => ({ ...p, isExtra: 1 }))
-            ];
-            
-            if (allProducts.length === 0) {
-                throw new CustomError("Quotation must have at least one product.", 400);
-            }
-
-            const uniqueProductUids = Array.from(new Set(allProducts.map(p => p.productUid)));
-            const catalogProductsList = await this.repository.getCatalogProductsDetails(uniqueProductUids);
-            const catalogProductsMap = new Map(catalogProductsList.map(cp => [cp.productUid, cp]));
-
-            const itemInsertPromises = allProducts.map(async (itemInput) => {
-                let productName = itemInput.productName;
-                let pricePerUnit = itemInput.pricePerUnit;
-                let gstPercentage = itemInput.gstPercentage;
-                let brandName = "Generic";
-                let unitName = "Units";
-
-                const catalogProduct = catalogProductsMap.get(itemInput.productUid);
-                if (catalogProduct) {
-                    productName = productName ?? catalogProduct.name;
-                    pricePerUnit = pricePerUnit ?? catalogProduct.pricePerUnit;
-                    gstPercentage = gstPercentage ?? catalogProduct.gstPercentage;
-                    brandName = catalogProduct.brandName;
-                    unitName = catalogProduct.unitName;
-                }
-
-                if (!productName || pricePerUnit === undefined || gstPercentage === undefined) {
-                    const errorMsg = await this.checkMissingProductDetails(client, itemInput.productUid);
-                    throw new CustomError(errorMsg, 400);
-                }
-
-                const lineTotal = Math.round(itemInput.quantity * pricePerUnit * 100) / 100;
-
-                return this.repository.createItem(client, quotation.uid, {
-                    productUid: itemInput.productUid,
-                    productName,
-                    brandName,
-                    unitName,
-                    quantity: itemInput.quantity,
-                    pricePerUnit,
-                    gstPercentage,
-                    lineTotal,
-                    description: itemInput.description ?? null,
-                    isExtra: (itemInput as any).isExtra
-                }, createdBy);
-            });
-
-            const createdItems: IQuotationItem[] = await Promise.all(itemInsertPromises);
+            const createdItems: IQuotationItem[] = await Promise.all(
+                resolvedItems.map(item => this.repository.createItem(client, quotation.uid, item, createdBy))
+            );
 
             // 5. Resolve and save scope of work snapshot
             const createdSows: IQuotationScopeOfWorkItem[] = [];
@@ -542,6 +611,71 @@ export class QuotationService {
         try {
             await client.query("BEGIN");
 
+            const hasItemsUpdate = data.packageProducts !== undefined || data.extraProducts !== undefined;
+            const effectivePackageUid = data.packageUid !== undefined ? data.packageUid : existing.packageUid;
+            const shouldRecalculatePricing =
+                hasItemsUpdate ||
+                data.packageUid !== undefined ||
+                data.extra !== undefined ||
+                data.discount !== undefined ||
+                data.subsidyData !== undefined ||
+                data.subtotal !== undefined ||
+                data.gstAmount !== undefined ||
+                data.grandTotal !== undefined ||
+                data.netCustomerCost !== undefined;
+
+            const existingItems = (hasItemsUpdate && data.packageProducts === undefined) || (shouldRecalculatePricing && !hasItemsUpdate)
+                ? await this.repository.findItemsByQuotationUid(uid)
+                : [];
+
+            let resolvedItems: Array<{
+                productUid: string;
+                productName: string;
+                brandName: string;
+                unitName: string;
+                quantity: number;
+                pricePerUnit: number;
+                gstPercentage: number;
+                lineTotal: number;
+                description: string | null;
+                isExtra: number;
+            }> = [];
+
+            if (hasItemsUpdate) {
+                let packageProductsInput = data.packageProducts;
+                if (packageProductsInput === undefined) {
+                    const existingPackageItems = existingItems.filter(item => !item.isExtra);
+                    if (existingPackageItems.length > 0) {
+                        packageProductsInput = existingPackageItems.map(item => ({
+                            productUid: item.productUid,
+                            quantity: Number(item.quantity),
+                            productName: item.productName,
+                            pricePerUnit: Number(item.pricePerUnit),
+                            gstPercentage: Number(item.gstPercentage),
+                            ...(item.description !== null && item.description !== undefined ? { description: item.description } : {})
+                        }));
+                    } else if (effectivePackageUid) {
+                        const dbPkgProducts = await this.repository.findProductsByPackageUid(effectivePackageUid);
+                        packageProductsInput = dbPkgProducts.map(item => ({
+                            productUid: item.productUid,
+                            quantity: Number(item.quantity),
+                            productName: item.productName,
+                            pricePerUnit: Number(item.pricePerUnit),
+                            gstPercentage: Number(item.gstPercentage),
+                            ...(item.description !== null && item.description !== undefined ? { description: item.description } : {})
+                        }));
+                    } else {
+                        packageProductsInput = [];
+                    }
+                }
+
+                resolvedItems = await this.resolvePreparedItems(
+                    client,
+                    packageProductsInput,
+                    data.extraProducts || []
+                );
+            }
+
             // Update basic quotation fields dynamically to avoid exactOptionalPropertyTypes constraint conflicts
             const updatePayload: {
                 leadUid?: string;
@@ -561,19 +695,46 @@ export class QuotationService {
 
             if (data.leadUid !== undefined) updatePayload.leadUid = data.leadUid;
             if (data.packageUid !== undefined) updatePayload.packageUid = data.packageUid;
-            if (data.subtotal !== undefined) updatePayload.subtotal = data.subtotal;
-            if (data.gstAmount !== undefined) updatePayload.gstAmount = data.gstAmount;
-            if (data.grandTotal !== undefined) updatePayload.grandTotal = data.grandTotal;
-            if (data.discount !== undefined) updatePayload.discount = data.discount;
             if (data.subsidyData !== undefined) {
                 updatePayload.subsidyData = data.subsidyData.filter((item: any) => Number(item?.amount) > 0);
             }
-            if (data.netCustomerCost !== undefined) updatePayload.netCustomerCost = data.netCustomerCost;
             if (data.extra !== undefined) updatePayload.extra = data.extra;
             if (data.systemSize !== undefined) updatePayload.systemSize = data.systemSize;
             if (data.validTill !== undefined) updatePayload.validTill = data.validTill;
             if (data.status !== undefined) updatePayload.status = data.status;
             if (data.notes !== undefined) updatePayload.notes = data.notes ?? null;
+
+            if (shouldRecalculatePricing) {
+                const packageDetails = effectivePackageUid
+                    ? await this.repository.findPackagePricingDetails(effectivePackageUid)
+                    : null;
+                if (data.packageUid && !packageDetails) {
+                    throw new CustomError("Selected package was not found.", 400);
+                }
+
+                const effectiveItems = hasItemsUpdate ? resolvedItems : existingItems;
+                const effectiveExtra = data.extra !== undefined ? data.extra : existing.extra;
+                const effectiveDiscount = data.discount !== undefined ? data.discount : existing.discount;
+                const effectiveSubsidyData = updatePayload.subsidyData !== undefined
+                    ? updatePayload.subsidyData
+                    : existing.subsidyData;
+
+                const pricing = calculateQuotationPricing({
+                    hasPackage: Boolean(effectivePackageUid),
+                    packageRecommendedPrice: packageDetails?.recommendedPrice ?? null,
+                    packageGst: packageDetails?.gst ?? null,
+                    items: effectiveItems,
+                    extra: effectiveExtra ?? null,
+                    discount: effectiveDiscount,
+                    subsidyData: effectiveSubsidyData
+                });
+
+                updatePayload.subtotal = pricing.subtotal;
+                updatePayload.gstAmount = pricing.gstAmount;
+                updatePayload.grandTotal = pricing.grandTotal;
+                updatePayload.discount = pricing.discount;
+                updatePayload.netCustomerCost = pricing.netCustomerCost;
+            }
 
             const updatedQuotation = await this.repository.update(client, tenantUid, uid, updatePayload, updatedBy);
 
@@ -583,58 +744,13 @@ export class QuotationService {
 
             // Products update (replacement strategy)
             let items: IQuotationItem[] = [];
-            if (data.packageProducts !== undefined || data.extraProducts !== undefined) {
+            if (hasItemsUpdate) {
                 await this.repository.deleteItemsByQuotationUid(client, updatedQuotation.uid);
-                
-                const allProducts = [...(data.packageProducts || []), ...(data.extraProducts || [])];
-                if (allProducts.length === 0) {
-                    throw new CustomError("Quotation must have at least one product.", 400);
-                }
-
-                const uniqueProductUids = Array.from(new Set(allProducts.map(p => p.productUid)));
-                const catalogProductsList = await this.repository.getCatalogProductsDetails(uniqueProductUids);
-                const catalogProductsMap = new Map(catalogProductsList.map(cp => [cp.productUid, cp]));
-
-                const itemInsertPromises = allProducts.map(async (itemInput) => {
-                    let productName = itemInput.productName;
-                    let pricePerUnit = itemInput.pricePerUnit;
-                    let gstPercentage = itemInput.gstPercentage;
-                    let brandName = "Generic";
-                    let unitName = "Units";
-
-                    const catalogProduct = catalogProductsMap.get(itemInput.productUid);
-                    if (catalogProduct) {
-                        productName = productName ?? catalogProduct.name;
-                        pricePerUnit = pricePerUnit ?? catalogProduct.pricePerUnit;
-                        gstPercentage = gstPercentage ?? catalogProduct.gstPercentage;
-                        brandName = catalogProduct.brandName;
-                        unitName = catalogProduct.unitName;
-                    }
-
-                    if (!productName || pricePerUnit === undefined || gstPercentage === undefined) {
-                        const errorMsg = await this.checkMissingProductDetails(client, itemInput.productUid);
-                        throw new CustomError(errorMsg, 400);
-                    }
-
-                    const lineTotal = Math.round(itemInput.quantity * pricePerUnit * 100) / 100;
-
-                    return this.repository.createItem(client, updatedQuotation.uid, {
-                        productUid: itemInput.productUid,
-                        productName,
-                        brandName,
-                        unitName,
-                        quantity: itemInput.quantity,
-                        pricePerUnit,
-                        gstPercentage,
-                        lineTotal,
-                        description: itemInput.description ?? null,
-                        isExtra: (itemInput as any).isExtra
-                    }, updatedBy);
-                });
-                
-                items.push(...(await Promise.all(itemInsertPromises)));
+                items = await Promise.all(
+                    resolvedItems.map(item => this.repository.createItem(client, updatedQuotation.uid, item, updatedBy))
+                );
             } else {
-                items = await this.repository.findItemsByQuotationUid(updatedQuotation.uid);
+                items = existingItems.length > 0 ? existingItems : await this.repository.findItemsByQuotationUid(updatedQuotation.uid);
             }
 
             // Scope of work update (replacement strategy)
@@ -1057,18 +1173,18 @@ export class QuotationService {
                 throw new CustomError("Franchise details not found", 404);
             }
 
-            // 4. Calculate Subtotal, GST and Grand Total
-            let packageGst = null;
-            let packageName = null;
-            let packageDescription = null;
-            let packageRecommendedPrice = null;
+            // 4. Calculate Subtotal, GST and Grand Total via shared pricing calculator
+            let packageGst: number | null = null;
+            let packageName: string | null = null;
+            let packageDescription: string | null = null;
+            let packageRecommendedPrice: number | null = null;
             if (quotation.packageUid) {
-                const packageRes = await pool.query(`SELECT name, gst, description, recomended_price FROM packages WHERE uid = $1`, [quotation.packageUid]);
-                if (packageRes.rows.length > 0) {
-                    packageGst = packageRes.rows[0].gst ? Number(packageRes.rows[0].gst) : null;
-                    packageName = packageRes.rows[0].name;
-                    packageDescription = packageRes.rows[0].description;
-                    packageRecommendedPrice = packageRes.rows[0].recomended_price ? Number(packageRes.rows[0].recomended_price) : null;
+                const pkg = await this.repository.findPackagePricingDetails(quotation.packageUid);
+                if (pkg) {
+                    packageGst = pkg.gst;
+                    packageName = pkg.name;
+                    packageDescription = pkg.description;
+                    packageRecommendedPrice = pkg.recommendedPrice;
                 }
             }
 
@@ -1099,6 +1215,16 @@ export class QuotationService {
                 .filter((item: any) => Number(item?.amount) > 0);
             const showSubsidy = activeSubsidyData.length > 0;
             const systemSize = Number(quotation.systemSize);
+
+            const pricing = calculateQuotationPricing({
+                hasPackage: Boolean(quotation.packageUid),
+                packageRecommendedPrice,
+                packageGst,
+                items: mappedItems,
+                extra: quotation.extra ?? null,
+                discount: quotation.discount,
+                subsidyData: activeSubsidyData
+            });
 
             // Status text mapping
             const statusMap: Record<number, string> = {
@@ -1179,15 +1305,16 @@ export class QuotationService {
                     validTill: formatDate(quotation.validTill),
                     systemSize,
                     statusText,
-                    subtotal: quotation.subtotal,
-                    gstAmount: quotation.gstAmount,
-                    grandTotal: quotation.grandTotal,
-                    discount: quotation.discount,
+                    subtotal: pricing.subtotal,
+                    gstAmount: pricing.gstAmount,
+                    grandTotal: pricing.grandTotal,
+                    discount: pricing.discount,
                     extra: quotation.extra ?? null,
                     packageGst,
                     packageName,
                     packageDescription,
                     packageRecommendedPrice,
+                    hasPackage: Boolean(quotation.packageUid),
                     notes: quotation.notes,
                     createdAt: formatDate(quotation.createdAt),
                     createdByName: salesExecutiveName || quotation.createdByName || null
@@ -1197,7 +1324,7 @@ export class QuotationService {
                 termsConditions: termsConditions.map(t => ({ title: t.title, description: t.description })),
                 subsidy: {
                     subsidyData: activeSubsidyData as Array<{ uid: string; name: string; amount: number }>,
-                    netCustomerCost: quotation.netCustomerCost,
+                    netCustomerCost: pricing.netCustomerCost,
                     showSubsidy
                 }
             };
@@ -1270,16 +1397,21 @@ export class QuotationService {
                 return;
             }
 
-            // 4. Calculate total amount
+            // 4. Calculate total amount using shared quotation pricing calculator
             const items = await this.repository.findItemsByQuotationUid(quotation.uid);
-            let subtotal = 0;
-            let gstAmount = 0;
-            for (const item of items) {
-                const lineTotal = Number(item.lineTotal);
-                subtotal += lineTotal;
-                gstAmount += lineTotal * (Number(item.gstPercentage) / 100);
-            }
-            const grandTotal = Math.round((subtotal + gstAmount) * 100) / 100;
+            const packageDetails = quotation.packageUid
+                ? await this.repository.findPackagePricingDetails(quotation.packageUid)
+                : null;
+            const pricing = calculateQuotationPricing({
+                hasPackage: Boolean(quotation.packageUid),
+                packageRecommendedPrice: packageDetails?.recommendedPrice ?? null,
+                packageGst: packageDetails?.gst ?? null,
+                items,
+                extra: quotation.extra ?? null,
+                discount: quotation.discount,
+                subsidyData: quotation.subsidyData
+            });
+            const grandTotal = pricing.grandTotal;
 
             // Formatter helpers
             const formatDate = (date: Date) => {

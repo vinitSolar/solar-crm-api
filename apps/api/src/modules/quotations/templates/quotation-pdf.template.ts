@@ -43,6 +43,7 @@ export interface IQuotationPdfData {
         packageName?: string | null;
         packageDescription?: string | null;
         packageRecommendedPrice?: number | null;
+        hasPackage?: boolean | null;
         notes: string | null;
         createdAt: string;
         createdByName?: string | null;

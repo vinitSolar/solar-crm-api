@@ -1,4 +1,5 @@
 import type { IQuotationPdfData } from './quotation-pdf.template.js';
+import { calculateQuotationPricing } from '../utils/quotation-pricing.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -434,14 +435,29 @@ export function generateQuotationHtmlV2(data: IQuotationPdfData): string {
     ? `<img src="${otherPagesLogoBase64}" alt="Sunselect Solar" class="page-top-logo" />`
     : (franchise.logo ? `<img src="${franchise.logo}" alt="${franchise.name}" class="page-top-logo" />` : `<div class="logo-slot">${franchise.name.substring(0, 2).toUpperCase()}</div>`);
 
+  const activeSubsidiesV2 = (subsidy && subsidy.showSubsidy && Array.isArray(subsidy.subsidyData))
+    ? subsidy.subsidyData.filter(sub => Number(sub?.amount) > 0)
+    : [];
+
+  const pricing = calculateQuotationPricing({
+    hasPackage: quotation.hasPackage ?? Boolean(quotation.packageRecommendedPrice && Number(quotation.packageRecommendedPrice) > 0),
+    packageRecommendedPrice: quotation.packageRecommendedPrice ?? null,
+    packageGst: quotation.packageGst ?? null,
+    items,
+    extra: quotation.extra ?? null,
+    discount: quotation.discount ?? 0,
+    subsidyData: activeSubsidiesV2
+  });
+
   // Build items rows matching the requested 8-column table structure
   let itemsHtml = "";
   let itemIndex = 1;
 
   if (quotation.packageName) {
-    const packageItems = items.filter(i => !i.isExtra);
     const extraItems = items.filter(i => i.isExtra);
-    const packageLineTotal = packageItems.reduce((sum, i) => sum + i.lineTotal, 0);
+    const packageLineTotal = pricing.hasPackage && pricing.packageBaseAmount > 0
+      ? pricing.packageBaseAmount
+      : pricing.standaloneBaseTotal;
 
     itemsHtml += `
             <tr>
@@ -495,9 +511,6 @@ export function generateQuotationHtmlV2(data: IQuotationPdfData): string {
   }
 
   let subsidyRowsHtml = "";
-  const activeSubsidiesV2 = (subsidy && subsidy.showSubsidy && Array.isArray(subsidy.subsidyData))
-    ? subsidy.subsidyData.filter(sub => Number(sub?.amount) > 0)
-    : [];
   if (subsidy && activeSubsidiesV2.length > 0) {
     subsidyRowsHtml = activeSubsidiesV2.map(sub => `
         <tr class="calc-row subsidy-row">
@@ -509,7 +522,7 @@ export function generateQuotationHtmlV2(data: IQuotationPdfData): string {
         <tr class="calc-row net-cost-row">
             <td colspan="4" class="calc-blank"></td>
             <td colspan="3" class="calc-label">Net Customer Cost</td>
-            <td class="calc-value">${formatINR(subsidy.netCustomerCost)}</td>
+            <td class="calc-value">${formatINR(pricing.netCustomerCost)}</td>
         </tr>
         `;
   }
@@ -578,9 +591,9 @@ export function generateQuotationHtmlV2(data: IQuotationPdfData): string {
   const treesSaved = Math.round(systemSizeNum * 50);
   const co2Reduction = Math.max(1, Math.round(systemSizeNum));
   
-  const totalCost = Number(quotation.grandTotal) || Number(quotation.subtotal) || (systemSizeNum * 50000);
-  const effectiveCost = (subsidy && subsidy.showSubsidy && subsidy.netCustomerCost && Number(subsidy.netCustomerCost) > 0)
-    ? Number(subsidy.netCustomerCost)
+  const totalCost = pricing.grandTotal || Number(quotation.grandTotal) || Number(quotation.subtotal) || (systemSizeNum * 50000);
+  const effectiveCost = (subsidy && subsidy.showSubsidy && pricing.netCustomerCost > 0)
+    ? pricing.netCustomerCost
     : totalCost;
   const paybackYears = (effectiveCost / annualSavings).toFixed(2);
 
@@ -1954,33 +1967,33 @@ export function generateQuotationHtmlV2(data: IQuotationPdfData): string {
           <tr class="calc-row">
             <td colspan="4" class="calc-blank"></td>
             <td colspan="3" class="calc-label">Subtotal</td>
-            <td class="calc-value">${formatINR(quotation.subtotal)}</td>
+            <td class="calc-value">${formatINR(pricing.subtotal)}</td>
           </tr>
-          ${quotation.discount ? `
+          ${pricing.discount > 0 ? `
           <tr class="calc-row">
             <td colspan="4" class="calc-blank"></td>
             <td colspan="3" class="calc-label">Discount</td>
-            <td class="calc-value discount-text">- ${formatINR(quotation.discount)}</td>
+            <td class="calc-value discount-text">- ${formatINR(pricing.discount)}</td>
           </tr>
           ` : ''}
-          ${quotation.extra && quotation.extra.value !== undefined && quotation.extra.value !== null && quotation.extra.value !== "" ? `
+          ${pricing.extraCharge ? `
           <tr class="calc-row">
             <td colspan="4" class="calc-blank"></td>
-            <td colspan="3" class="calc-label">${quotation.extra.title ? (quotation.extra.description ? `${quotation.extra.title} (${quotation.extra.description})` : quotation.extra.title) : (quotation.extra.description ? `Extra (${quotation.extra.description})` : 'Extra Charges')}${quotation.extra.isGstApplied && quotation.extra.gstPercentage ? ` (${quotation.extra.gstPercentage}% GST)` : ''}</td>
-            <td class="calc-value">${!isNaN(Number(quotation.extra.value)) ? formatINR(Number(quotation.extra.value)) : quotation.extra.value}</td>
+            <td colspan="3" class="calc-label">${pricing.extraCharge.title ? (pricing.extraCharge.description ? `${pricing.extraCharge.title} (${pricing.extraCharge.description})` : pricing.extraCharge.title) : (pricing.extraCharge.description ? `Extra (${pricing.extraCharge.description})` : 'Extra Charges')}${pricing.extraCharge.gstPercentage > 0 ? ` (${pricing.extraCharge.gstPercentage}% GST)` : ''}</td>
+            <td class="calc-value">${formatINR(pricing.extraCharge.baseAmount)}</td>
           </tr>
           ` : ''}
-          ${quotation.gstAmount && quotation.gstAmount > 0 ? `
+          ${pricing.gstAmount > 0 ? `
           <tr class="calc-row">
             <td colspan="4" class="calc-blank"></td>
             <td colspan="3" class="calc-label">GST ${quotation.packageGst ? `(${quotation.packageGst}%)` : ''}</td>
-            <td class="calc-value">${formatINR(quotation.gstAmount)}</td>
+            <td class="calc-value">${formatINR(pricing.gstAmount)}</td>
           </tr>
           ` : ''}
           <tr class="calc-row grand-total-row">
             <td colspan="4" class="calc-blank"></td>
             <td colspan="3" class="calc-label">Grand Total</td>
-            <td class="calc-value">${formatINR(quotation.grandTotal)}</td>
+            <td class="calc-value">${formatINR(pricing.grandTotal)}</td>
           </tr>
           ${subsidyRowsHtml}
         </tfoot>

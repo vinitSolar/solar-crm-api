@@ -192,6 +192,42 @@ export class FranchiseRepository {
         return result.rows.length > 0 ? (result.rows[0] as ITenant) : null;
     }
 
+    async findBusinessByGstNumber(gstNumber: string): Promise<{ tenantUid: string } | null> {
+        const result = await this.pool.query(
+            `SELECT fbd.tenant_uid AS "tenantUid"
+             FROM franchise_business_details fbd
+             INNER JOIN tenants t ON t.uid = fbd.tenant_uid
+             WHERE UPPER(fbd.gst_number) = UPPER($1) AND t.is_deleted = 0 AND t.is_active = 1
+             LIMIT 1`,
+            [gstNumber],
+        );
+        return result.rows.length > 0 ? (result.rows[0] as { tenantUid: string }) : null;
+    }
+
+    async findBusinessByPanNumber(panNumber: string): Promise<{ tenantUid: string } | null> {
+        const result = await this.pool.query(
+            `SELECT fbd.tenant_uid AS "tenantUid"
+             FROM franchise_business_details fbd
+             INNER JOIN tenants t ON t.uid = fbd.tenant_uid
+             WHERE UPPER(fbd.pan_number) = UPPER($1) AND t.is_deleted = 0 AND t.is_active = 1
+             LIMIT 1`,
+            [panNumber],
+        );
+        return result.rows.length > 0 ? (result.rows[0] as { tenantUid: string }) : null;
+    }
+
+    async findBusinessByCinNumber(cinNumber: string): Promise<{ tenantUid: string } | null> {
+        const result = await this.pool.query(
+            `SELECT fbd.tenant_uid AS "tenantUid"
+             FROM franchise_business_details fbd
+             INNER JOIN tenants t ON t.uid = fbd.tenant_uid
+             WHERE UPPER(fbd.cin_number) = UPPER($1) AND t.is_deleted = 0 AND t.is_active = 1
+             LIMIT 1`,
+            [cinNumber],
+        );
+        return result.rows.length > 0 ? (result.rows[0] as { tenantUid: string }) : null;
+    }
+
     /**
      * Checks if a user email exists in an active tenant.
      * Users belonging to inactive/deleted tenants are excluded.

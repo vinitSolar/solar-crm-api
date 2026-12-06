@@ -81,6 +81,9 @@ export class FranchiseService {
         franchiseEmail?: string;
         franchiseMobile?: string;
         ownerEmail?: string;
+        gstNumber?: string;
+        panNumber?: string;
+        cinNumber?: string;
         excludeUid?: string;
     }): Promise<{ fieldErrors: Record<string, string> }> {
         const fieldErrors: Record<string, string> = {};
@@ -125,6 +128,30 @@ export class FranchiseService {
             }
         }
 
+        if (params.gstNumber?.trim()) {
+            const gst = params.gstNumber.trim().toUpperCase();
+            const existingGst = await this.franchiseRepository.findBusinessByGstNumber(gst);
+            if (existingGst && existingGst.tenantUid !== excludeUid) {
+                fieldErrors.businessGstNumber = "This GST number is already registered to another franchise.";
+            }
+        }
+
+        if (params.panNumber?.trim()) {
+            const pan = params.panNumber.trim().toUpperCase();
+            const existingPan = await this.franchiseRepository.findBusinessByPanNumber(pan);
+            if (existingPan && existingPan.tenantUid !== excludeUid) {
+                fieldErrors.businessPanNumber = "This PAN number is already registered to another franchise.";
+            }
+        }
+
+        if (params.cinNumber?.trim()) {
+            const cin = params.cinNumber.trim().toUpperCase();
+            const existingCin = await this.franchiseRepository.findBusinessByCinNumber(cin);
+            if (existingCin && existingCin.tenantUid !== excludeUid) {
+                fieldErrors.businessCinNumber = "This CIN / Consumer number is already registered to another franchise.";
+            }
+        }
+
         return { fieldErrors };
     }
 
@@ -162,6 +189,27 @@ export class FranchiseService {
             const existingUserEmail = await this.franchiseRepository.checkIfUserEmailExists(data.owner.email);
             if (existingUserEmail) {
                 throw new CustomError("Owner email is already registered to a user in the system.", 409);
+            }
+        }
+
+        if (data.business?.gstNumber?.trim()) {
+            const existingGst = await this.franchiseRepository.findBusinessByGstNumber(data.business.gstNumber.trim());
+            if (existingGst) {
+                throw new CustomError("This GST number is already registered to another franchise.", 409);
+            }
+        }
+
+        if (data.business?.panNumber?.trim()) {
+            const existingPan = await this.franchiseRepository.findBusinessByPanNumber(data.business.panNumber.trim());
+            if (existingPan) {
+                throw new CustomError("This PAN number is already registered to another franchise.", 409);
+            }
+        }
+
+        if (data.business?.cinNumber?.trim()) {
+            const existingCin = await this.franchiseRepository.findBusinessByCinNumber(data.business.cinNumber.trim());
+            if (existingCin) {
+                throw new CustomError("This CIN / Consumer number is already registered to another franchise.", 409);
             }
         }
 

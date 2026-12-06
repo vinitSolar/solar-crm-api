@@ -12,12 +12,29 @@ const app: Application = express();
 /**
  * Security
  */
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 
 /**
  * Enable CORS
  */
-app.use(cors());
+const ALLOWED_ORIGINS = new Set([
+    "http://localhost:5173",
+    "https://ind-solar-crm.vercel.app",
+]);
+
+app.use(
+    cors({
+        origin: (origin, callback) => {
+            // Allow requests with no Origin header (mobile APK, curl, server-to-server)
+            if (!origin || ALLOWED_ORIGINS.has(origin)) {
+                callback(null, true);
+                return;
+            }
+            callback(new Error(`Origin ${origin} not allowed by CORS`));
+        },
+        credentials: true,
+    })
+);
 
 /**
  * Compress Responses
@@ -100,4 +117,4 @@ app.use((req: Request, res: Response) => {
 import { globalErrorHandler } from "./middlewares/error.middleware.js";
 app.use(globalErrorHandler);
 
-export default app;
+export default app;

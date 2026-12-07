@@ -6,6 +6,7 @@ export interface ILeadSource {
     color: string | null;
     sortOrder: number;
     isDefault: number;
+    isReferral: number;
     isActive: number;
     isDeleted: number;
     createdAt: Date;
@@ -55,10 +56,12 @@ export interface ILead {
     systemSize: number | null;
     followUpDate: Date | null;
     leadSourceUid: string;
+    referredBy?: string | null;
     sourceName?: string | undefined;
     sourceColor?: string | null | undefined;
     sourceSortOrder?: number | undefined;
     sourceIsDefault?: number | undefined;
+    sourceIsReferral?: number | undefined;
     sourceIsActive?: number | undefined;
     sourceIsDeleted?: number | undefined;
     statusUid: string;
@@ -111,6 +114,7 @@ export interface ICreateLeadSource {
     color?: string;
     sortOrder?: number;
     isDefault?: number;
+    isReferral?: number;
 }
 
 export interface IUpdateLeadSource extends Partial<ICreateLeadSource> {
@@ -150,6 +154,7 @@ export interface ICreateLead {
     systemSize: number;
     followUpDate?: Date | string | null;
     leadSourceUid?: string;
+    referredBy?: string | null;
     statusUid?: string;
     assignedTo?: string | null;
     remarks?: string;
@@ -186,6 +191,7 @@ export interface ILeadSafe {
     systemSize: number | null;
     followUpDate: Date | null;
     leadSourceUid: string;
+    referredBy?: string | null;
     sourceName?: string | undefined;
     statusUid: string;
     statusName?: string | undefined;
@@ -213,6 +219,7 @@ export interface ILeadSourceSafe {
     color: string | null;
     sortOrder: number;
     isDefault: number;
+    isReferral: number;
     isActive: number;
     isDeleted: number;
 }

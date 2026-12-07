@@ -11,7 +11,7 @@ function normalizeColor(color?: string | null): string | null {
 
 const LEAD_SOURCE_COLUMNS = `
     id, uid, tenant_uid AS "tenantUid", name, color, sort_order AS "sortOrder", 
-    is_default AS "isDefault", is_active AS "isActive", is_deleted AS "isDeleted",
+    is_default AS "isDefault", is_referral AS "isReferral", is_active AS "isActive", is_deleted AS "isDeleted",
     created_at AS "createdAt", updated_at AS "updatedAt",
     created_by AS "createdBy", updated_by AS "updatedBy", deleted_by AS "deletedBy"
 `;
@@ -49,13 +49,13 @@ export class LeadSourceRepository {
         }
 
         const query = `
-            INSERT INTO lead_sources (uid, tenant_uid, name, color, sort_order, is_default, created_by)
-            VALUES ($1, $2, $3, $4, $5::int, $6::smallint, $7)
+            INSERT INTO lead_sources (uid, tenant_uid, name, color, sort_order, is_default, is_referral, created_by)
+            VALUES ($1, $2, $3, $4, $5::int, $6::smallint, $7::smallint, $8)
             RETURNING ${LEAD_SOURCE_COLUMNS}
         `;
         const values = [
             uid, tenantUid, data.name, normalizeColor(data.color), sortOrder, 
-            data.isDefault ?? 0, createdBy
+            data.isDefault ?? 0, data.isReferral ?? 0, createdBy
         ];
 
         const result = await executor.query(query, values);
@@ -137,6 +137,7 @@ export class LeadSourceRepository {
         if (data.color !== undefined) { updates.push(`color = $${index++}`); values.push(normalizeColor(data.color)); }
         if (data.sortOrder !== undefined) { updates.push(`sort_order = $${index++}::int`); values.push(data.sortOrder); }
         if (data.isDefault !== undefined) { updates.push(`is_default = $${index++}::smallint`); values.push(data.isDefault); }
+        if (data.isReferral !== undefined) { updates.push(`is_referral = $${index++}::smallint`); values.push(data.isReferral); }
         if (data.isActive !== undefined) { updates.push(`is_active = $${index++}::smallint`); values.push(data.isActive); }
 
         if (updates.length === 0) return this.getByUid(tenantUid, uid);

@@ -27,6 +27,7 @@ export function toLeadSafe(lead: ILead): ILeadSafe {
         systemSize: lead.systemSize ? Number(lead.systemSize) : null,
         followUpDate: lead.followUpDate,
         leadSourceUid: lead.leadSourceUid,
+        referredBy: lead.referredBy || null,
         sourceName: lead.sourceName,
         statusUid: lead.statusUid,
         statusName: lead.statusName,
@@ -50,6 +51,7 @@ export function toLeadSafe(lead: ILead): ILeadSafe {
             color: lead.sourceColor || null,
             sortOrder: lead.sourceSortOrder || 0,
             isDefault: lead.sourceIsDefault || 0,
+            isReferral: lead.sourceIsReferral || 0,
             isActive: lead.sourceIsActive || 0,
             isDeleted: lead.sourceIsDeleted || 0,
         } : null,
@@ -74,6 +76,7 @@ export function toLeadSourceSafe(source: ILeadSource): ILeadSourceSafe {
         color: source.color,
         sortOrder: source.sortOrder,
         isDefault: source.isDefault,
+        isReferral: source.isReferral || 0,
         isActive: source.isActive,
         isDeleted: source.isDeleted,
     };

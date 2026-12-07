@@ -8,7 +8,7 @@ const LEAD_COLUMNS = `
     mobile_number AS "mobileNumber", alternate_number AS "alternateNumber", 
     email, address, landmark, locality, state, city, pin_code AS "pinCode",
     monthly_bill_amount AS "monthlyBillAmount", consumer_account_number AS "consumerAccountNumber", system_size AS "systemSize", 
-    follow_up_date AS "followUpDate", lead_source_uid AS "leadSourceUid", 
+    follow_up_date AS "followUpDate", lead_source_uid AS "leadSourceUid", referred_by AS "referredBy", 
     status_uid AS "statusUid", assigned_to AS "assignedTo",
     category, COALESCE(is_quick_lead, 0) AS "isQuickLead",
     COALESCE(is_follow_up, 0) AS "isFollowUp",
@@ -24,7 +24,7 @@ const LEAD_JOIN_COLUMNS = `
     l.mobile_number AS "mobileNumber", l.alternate_number AS "alternateNumber", 
     l.email, l.address, l.landmark, l.locality, l.state, l.city, l.pin_code AS "pinCode",
     l.monthly_bill_amount AS "monthlyBillAmount", l.consumer_account_number AS "consumerAccountNumber", l.system_size AS "systemSize", 
-    l.follow_up_date AS "followUpDate", l.lead_source_uid AS "leadSourceUid", 
+    l.follow_up_date AS "followUpDate", l.lead_source_uid AS "leadSourceUid", l.referred_by AS "referredBy", 
     l.status_uid AS "statusUid", l.assigned_to AS "assignedTo", l.category, 
     COALESCE(l.is_quick_lead, 0) AS "isQuickLead",
     COALESCE(l.is_follow_up, 0) AS "isFollowUp",
@@ -40,7 +40,7 @@ const LEAD_RELATIONS_COLUMNS = `
     ls.is_default AS "statusIsDefault", ls.is_closed AS "statusIsClosed", ls.is_draft AS "statusIsDraft",
     ls.is_active AS "statusIsActive", ls.is_deleted AS "statusIsDeleted",
     lsrc.name AS "sourceName", lsrc.color AS "sourceColor", lsrc.sort_order AS "sourceSortOrder", 
-    lsrc.is_default AS "sourceIsDefault", lsrc.is_active AS "sourceIsActive", lsrc.is_deleted AS "sourceIsDeleted",
+    lsrc.is_default AS "sourceIsDefault", lsrc.is_referral AS "sourceIsReferral", lsrc.is_active AS "sourceIsActive", lsrc.is_deleted AS "sourceIsDeleted",
     TRIM(CONCAT(u.first_name, ' ', COALESCE(u.last_name, ''))) AS "assignedUserName",
     (
         SELECT q.system_size 
@@ -88,10 +88,10 @@ export class LeadRepository {
             INSERT INTO leads (
                 uid, tenant_uid, lead_number, first_name, last_name, mobile_number, alternate_number, email, 
                 address, landmark, locality, state, city, pin_code, monthly_bill_amount, consumer_account_number, system_size, follow_up_date, 
-                lead_source_uid, status_uid, assigned_to, category, is_quick_lead, is_follow_up, notify_with_email, created_by
+                lead_source_uid, referred_by, status_uid, assigned_to, category, is_quick_lead, is_follow_up, notify_with_email, created_by
             )
             VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
             )
             RETURNING ${LEAD_COLUMNS}
         `;
@@ -103,7 +103,7 @@ export class LeadRepository {
             uid, tenantUid, data.leadNumber, firstName, lastName, data.mobileNumber ?? null, 
             data.alternateNumber ?? null, data.email ?? null, data.address ?? null, 
             data.landmark ?? null, data.locality ?? null, data.state ?? null, data.city ?? null, data.pinCode ?? null, data.monthlyBillAmount ?? null, 
-            consumerAccountNumber, data.systemSize ?? null, data.followUpDate || null, data.leadSourceUid ?? null, 
+            consumerAccountNumber, data.systemSize ?? null, data.followUpDate || null, data.leadSourceUid ?? null, data.referredBy ?? null, 
             data.statusUid, data.assignedTo ?? null, data.category ?? 1, data.isQuickLead ? 1 : 0, data.isFollowUp ? 1 : 0, notifyWithEmailVal, createdBy
         ];
 
@@ -296,6 +296,7 @@ export class LeadRepository {
         if (data.systemSize !== undefined) { updates.push(`system_size = $${index++}`); values.push(data.systemSize); }
         if (data.followUpDate !== undefined) { updates.push(`follow_up_date = $${index++}`); values.push(data.followUpDate || null); }
         if (data.leadSourceUid !== undefined) { updates.push(`lead_source_uid = $${index++}`); values.push(data.leadSourceUid); }
+        if (data.referredBy !== undefined) { updates.push(`referred_by = $${index++}`); values.push(data.referredBy || null); }
         if (data.statusUid !== undefined) { updates.push(`status_uid = $${index++}`); values.push(data.statusUid); }
         if (data.assignedTo !== undefined) { updates.push(`assigned_to = $${index++}`); values.push(data.assignedTo); }
         if (data.category !== undefined) { updates.push(`category = $${index++}`); values.push(data.category); }

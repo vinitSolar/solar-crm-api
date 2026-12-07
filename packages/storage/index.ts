@@ -37,7 +37,7 @@ class StorageService {
         }
 
         this.localUploadPath = path.resolve(workspaceRoot, "apps/api/public/uploads");
-        this.baseUrl = env.APP.URL;
+        this.baseUrl = env.APP.URL.replace(/\/$/, "");
 
         if (this.provider === "s3") {
             this.bucketName = env.STORAGE.BUCKET;
@@ -78,19 +78,20 @@ class StorageService {
         if (!filePath) return null;
         // Already a full URL (legacy data) — return as-is
         if (filePath.startsWith("http://") || filePath.startsWith("https://")) return filePath;
+        const cleanPath = filePath.replace(/^\/+/, "");
         // Resolve dynamically based on current provider config
         if (this.provider === "s3") {
             const publicUrl = env.STORAGE.PUBLIC_URL;
             if (publicUrl) {
-                return `${publicUrl.replace(/\/$/, "")}/${filePath}`;
+                return `${publicUrl.replace(/\/$/, "")}/${cleanPath}`;
             }
             if (env.STORAGE.ACCOUNT_ID && env.STORAGE.ACCOUNT_ID !== "dummy") {
-                return `https://${env.STORAGE.ACCOUNT_ID}.r2.cloudflarestorage.com/${this.bucketName}/${filePath}`;
+                return `https://${env.STORAGE.ACCOUNT_ID}.r2.cloudflarestorage.com/${this.bucketName}/${cleanPath}`;
             }
-            return `https://${this.bucketName}.s3.${env.STORAGE.REGION || "ap-south-1"}.amazonaws.com/${filePath}`;
+            return `https://${this.bucketName}.s3.${env.STORAGE.REGION || "ap-south-1"}.amazonaws.com/${cleanPath}`;
         }
         // Local provider
-        return `${this.baseUrl}/public/uploads/${filePath}`;
+        return `${this.baseUrl}/public/uploads/${cleanPath}`;
     }
 
     /**

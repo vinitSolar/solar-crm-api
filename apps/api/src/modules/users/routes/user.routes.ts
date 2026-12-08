@@ -138,7 +138,6 @@ function createUserRouter(): Router {
      */
     router.post(
         "/list",
-        authenticate,
         requirePermission("USERS", "can_view"),
         validateUserRequest(getPaginatedUsersSchema),
         userController.getUsers,
@@ -180,7 +179,6 @@ function createUserRouter(): Router {
      */
     router.get(
         "/all",
-        authenticate,
         requirePermission("USERS", "can_view"),
         validateUserRequest(getAllUsersSchema),
         userController.getAllUsers,
@@ -188,7 +186,6 @@ function createUserRouter(): Router {
 
     router.post(
         "/all",
-        authenticate,
         requirePermission("USERS", "can_view"),
         validateUserRequest(getAllUsersSchema),
         userController.getAllUsers,
@@ -230,7 +227,6 @@ function createUserRouter(): Router {
      */
     router.get(
         "/dropdown",
-        authenticate,
         requirePermission("USERS", "can_view"),
         validateUserRequest(getAllUsersSchema),
         userController.getUsersForDropdown,
@@ -238,7 +234,6 @@ function createUserRouter(): Router {
 
     router.post(
         "/dropdown",
-        authenticate,
         requirePermission("USERS", "can_view"),
         validateUserRequest(getAllUsersSchema),
         userController.getUsersForDropdown,
@@ -341,7 +336,6 @@ function createUserRouter(): Router {
      */
     router.get(
         "/:uid",
-        authenticate,
         requirePermission("USERS", "can_view"),
         validateUserRequest(getUserSchema),
         userController.getUserByUid,
@@ -373,7 +367,6 @@ function createUserRouter(): Router {
      */
     router.get(
         "/:uid/assignments",
-        authenticate,
         requirePermission("USERS", "can_view"),
         validateUserRequest(getUserSchema),
         userController.getActiveAssignments,
@@ -415,7 +408,6 @@ function createUserRouter(): Router {
      */
     router.post(
         "/",
-        authenticate,
         requirePermission("USERS", "can_create"),
         validateUserRequest(createUserSchema),
         userController.createUser,
@@ -469,7 +461,6 @@ function createUserRouter(): Router {
      */
     router.put(
         "/:uid",
-        authenticate,
         requirePermission("USERS", "can_edit"),
         validateUserRequest(updateUserSchema),
         userController.updateUser,
@@ -501,7 +492,6 @@ function createUserRouter(): Router {
      */
     router.delete(
         "/:uid",
-        authenticate,
         requirePermission("USERS", "can_delete"),
         validateUserRequest(deleteUserSchema),
         userController.deleteUser,
@@ -533,7 +523,6 @@ function createUserRouter(): Router {
      */
     router.put(
         "/:uid/restore",
-        authenticate,
         requirePermission("USERS", "can_edit"),
         validateUserRequest(restoreUserSchema),
         userController.restoreUser,

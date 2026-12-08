@@ -189,14 +189,14 @@ export class ProjectRepository {
         filters?: { projectStatusUid?: string; projectManagerUid?: string; startDate?: string; endDate?: string }
     ): Promise<{ rows: IProject[]; total: number; allCount: number; statusCounts: Record<string, number> }> {
         const baseParams: any[] = [tenantUid];
-        let baseWhereClause = "p.tenant_uid::varchar = $1";
+        let baseWhereClause = "p.tenant_uid = $1::uuid";
 
         if (status === "active") baseWhereClause += " AND p.is_deleted = 0 AND (l.is_deleted = 0 OR l.uid IS NULL)";
         else if (status === "deleted") baseWhereClause += " AND p.is_deleted = 1";
 
         if (filters?.projectManagerUid) {
             baseParams.push(filters.projectManagerUid);
-            baseWhereClause += ` AND p.project_manager_uid::varchar = $${baseParams.length}`;
+            baseWhereClause += ` AND p.project_manager_uid = $${baseParams.length}::uuid`;
         }
 
         if (filters?.startDate) {
@@ -230,14 +230,14 @@ export class ProjectRepository {
 
         if (filters?.projectStatusUid) {
             params.push(filters.projectStatusUid);
-            whereClause += ` AND p.project_status_uid::varchar = $${params.length}`;
+            whereClause += ` AND p.project_status_uid = $${params.length}::uuid`;
         }
 
         const statusCountsQuery = `
             SELECT p.project_status_uid::varchar AS "statusUid", COUNT(*)::int AS cnt
             FROM projects p
             LEFT JOIN users u ON p.project_manager_uid::varchar = u.uid
-            LEFT JOIN leads l ON p.lead_uid::varchar = l.uid
+            LEFT JOIN leads l ON p.lead_uid = l.uid::uuid
             LEFT JOIN users lu ON l.assigned_to::varchar = lu.uid
             LEFT JOIN users cu ON p.created_by::varchar = cu.uid
             WHERE ${baseWhereClause}
@@ -250,13 +250,13 @@ export class ProjectRepository {
         const dataQuery = `
             SELECT ${PROJECT_COLUMNS}, ${PROJECT_RELATIONS_COLUMNS} 
             FROM projects p
-            LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'project' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = p.uid::varchar
+            LEFT JOIN LATERAL (SELECT note FROM notes WHERE tenant_uid = p.tenant_uid::varchar AND module = 'project' AND module_uid = p.uid::varchar AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
             LEFT JOIN project_statuses ps ON p.project_status_uid = ps.uid 
             LEFT JOIN users u ON p.project_manager_uid::varchar = u.uid
-            LEFT JOIN leads l ON p.lead_uid::varchar = l.uid
+            LEFT JOIN leads l ON p.lead_uid = l.uid::uuid
             LEFT JOIN users lu ON l.assigned_to::varchar = lu.uid
             LEFT JOIN users cu ON p.created_by::varchar = cu.uid
-            LEFT JOIN quotations q ON p.quotation_uid::varchar = q.uid
+            LEFT JOIN quotations q ON p.quotation_uid = q.uid::uuid
             WHERE ${whereClause} 
             ORDER BY p.created_at DESC 
             LIMIT $${params.length - 1} OFFSET $${params.length}

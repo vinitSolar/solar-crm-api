@@ -46,8 +46,8 @@ export function apiErrorLogger(req: Request, res: Response, next: NextFunction):
     };
 
     res.on("finish", () => {
+        const duration = Date.now() - startTime;
         if (res.statusCode >= 400) {
-            const duration = Date.now() - startTime;
             const message = responseBody?.message || responseBody?.error || (typeof responseBody === "string" ? responseBody : "Request failed");
             const errors = responseBody?.errors;
 
@@ -75,6 +75,13 @@ export function apiErrorLogger(req: Request, res: Response, next: NextFunction):
             }
 
             logger.error(`❌ [API FAILED] ${req.method} ${req.originalUrl || req.url} - Status ${res.statusCode} (${duration}ms) - ${message}`, logMeta);
+        } else if (duration >= 1500) {
+            logger.warn(`🐢 [SLOW API] ${req.method} ${req.originalUrl || req.url} - Status ${res.statusCode} (${duration}ms)`, {
+                method: req.method,
+                url: req.originalUrl || req.url,
+                statusCode: res.statusCode,
+                duration: `${duration}ms`,
+            });
         }
     });
 

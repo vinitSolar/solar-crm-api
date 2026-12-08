@@ -16,7 +16,9 @@ const redisConnection = {
     host: env.REDIS.HOST,
     port: env.REDIS.PORT,
     password: env.REDIS.PASSWORD || undefined,
-    maxRetriesPerRequest: null
+    maxRetriesPerRequest: null,
+    enableOfflineQueue: false,
+    commandTimeout: 2000,
 };
 
 /** Lazy-initialized queue instance */

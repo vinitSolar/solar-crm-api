@@ -148,9 +148,15 @@ export class SiteSurveyRepository {
         const dataQuery = `
             SELECT ${SITE_SURVEY_COLUMNS},
                    TRIM(CONCAT(l.first_name, ' ', COALESCE(l.last_name, ''))) AS "leadName",
+                   l.mobile_number AS "leadMobileNumber",
+                   l.address AS "leadAddress",
+                   l.city AS "leadCity",
+                   l.state AS "leadState",
+                   l.pin_code AS "leadPinCode",
+                   COALESCE(l.final_system_size, l.system_size) AS "leadSystemSize",
                    TRIM(CONCAT(u.first_name, ' ', COALESCE(u.last_name, ''))) AS "assignedUserName"
             FROM site_surveys ss
-            LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'site_survey' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = ss.uid
+            LEFT JOIN LATERAL (SELECT note FROM notes WHERE tenant_uid = ss.tenant_uid AND module = 'site_survey' AND module_uid = ss.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
             LEFT JOIN leads l ON ss.lead_uid = l.uid
             LEFT JOIN users u ON ss.assigned_to = u.uid
             WHERE ${whereClause}

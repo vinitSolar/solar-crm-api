@@ -15,6 +15,9 @@ import http from "http";
 import app from "./app.js";
 
 const server = http.createServer(app);
+server.requestTimeout = 30000;
+server.headersTimeout = 35000;
+server.keepAliveTimeout = 65000;
 
 async function startServer() {
     // Connect to database and run migrations

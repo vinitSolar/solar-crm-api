@@ -52,7 +52,7 @@ export class SiteSurveyDetailsRepository {
         const query = `
             SELECT ${SITE_SURVEY_DETAILS_COLUMNS}
             FROM site_survey_details ssd
-            LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'site_survey_details' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = ssd.uid
+            LEFT JOIN LATERAL (SELECT note FROM notes WHERE tenant_uid = ssd.tenant_uid AND module = 'site_survey_details' AND module_uid = ssd.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
             WHERE ssd.site_survey_uid = $1 AND ssd.tenant_uid = $2 AND ssd.is_deleted = 0
         `;
         const result = client
@@ -73,7 +73,7 @@ export class SiteSurveyDetailsRepository {
         const query = `
             SELECT ${SITE_SURVEY_DETAILS_COLUMNS}
             FROM site_survey_details ssd
-            LEFT JOIN (SELECT DISTINCT ON (module_uid) module_uid, note FROM notes WHERE module = 'site_survey_details' AND is_deleted = 0 ORDER BY module_uid, created_at DESC) n ON n.module_uid = ssd.uid
+            LEFT JOIN LATERAL (SELECT note FROM notes WHERE tenant_uid = ssd.tenant_uid AND module = 'site_survey_details' AND module_uid = ssd.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
             WHERE ssd.site_survey_uid = ANY($1) AND ssd.tenant_uid = $2 AND ssd.is_deleted = 0
         `;
         const result = client

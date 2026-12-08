@@ -23,7 +23,7 @@ const ACTIVE_ASSIGNMENTS_JOIN_SQL = `
         SELECT p.project_manager_uid::varchar AS user_uid, COUNT(*)::int AS active_projects_count
         FROM projects p
         LEFT JOIN project_statuses ps ON p.project_status_uid = ps.uid
-        WHERE p.tenant_uid::varchar = $1
+        WHERE p.tenant_uid = $1::uuid
           AND p.project_manager_uid IS NOT NULL
           AND p.is_deleted = 0
           AND COALESCE(p.is_active, 1) = 1
@@ -368,7 +368,7 @@ export class UserRepository {
             `SELECT COUNT(*)::int AS count
              FROM projects p
              LEFT JOIN project_statuses ps ON p.project_status_uid = ps.uid
-             WHERE p.tenant_uid::varchar = $1
+             WHERE p.tenant_uid = $1::uuid
                AND p.project_manager_uid::varchar = $2
                AND p.is_deleted = 0
                AND COALESCE(p.is_active, 1) = 1

@@ -197,7 +197,7 @@ export class FranchiseRepository {
             `SELECT fbd.tenant_uid AS "tenantUid"
              FROM franchise_business_details fbd
              INNER JOIN tenants t ON t.uid = fbd.tenant_uid
-             WHERE UPPER(fbd.gst_number) = UPPER($1) AND t.is_deleted = 0 AND t.is_active = 1
+             WHERE TRIM(UPPER(fbd.gst_number)) = TRIM(UPPER($1)) AND t.is_deleted = 0 AND fbd.is_deleted = 0
              LIMIT 1`,
             [gstNumber],
         );
@@ -209,7 +209,7 @@ export class FranchiseRepository {
             `SELECT fbd.tenant_uid AS "tenantUid"
              FROM franchise_business_details fbd
              INNER JOIN tenants t ON t.uid = fbd.tenant_uid
-             WHERE UPPER(fbd.pan_number) = UPPER($1) AND t.is_deleted = 0 AND t.is_active = 1
+             WHERE TRIM(UPPER(fbd.pan_number)) = TRIM(UPPER($1)) AND t.is_deleted = 0 AND fbd.is_deleted = 0
              LIMIT 1`,
             [panNumber],
         );
@@ -221,7 +221,7 @@ export class FranchiseRepository {
             `SELECT fbd.tenant_uid AS "tenantUid"
              FROM franchise_business_details fbd
              INNER JOIN tenants t ON t.uid = fbd.tenant_uid
-             WHERE UPPER(fbd.cin_number) = UPPER($1) AND t.is_deleted = 0 AND t.is_active = 1
+             WHERE TRIM(UPPER(fbd.cin_number)) = TRIM(UPPER($1)) AND t.is_deleted = 0 AND fbd.is_deleted = 0
              LIMIT 1`,
             [cinNumber],
         );

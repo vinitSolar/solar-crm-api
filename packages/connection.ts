@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { Pool, types } from "pg";
+import { logger } from "./logger/logger.js";
 
 // Parse TIMESTAMP (OID 1114) without timezone directly as UTC Date
 types.setTypeParser(1114, (stringValue) => {
@@ -30,6 +31,9 @@ const pool = new Pool(
             max: 20,
             idleTimeoutMillis: 30000,
             connectionTimeoutMillis: 10000,
+            statement_timeout: 15000,
+            query_timeout: 20000,
+            idle_in_transaction_session_timeout: 15000,
             keepAlive: true,
             keepAliveInitialDelayMillis: 10000,
         }
@@ -43,6 +47,9 @@ const pool = new Pool(
             max: 20,
             idleTimeoutMillis: 30000,
             connectionTimeoutMillis: 10000,
+            statement_timeout: 15000,
+            query_timeout: 20000,
+            idle_in_transaction_session_timeout: 15000,
             keepAlive: true,
             keepAliveInitialDelayMillis: 10000,
         }
@@ -51,6 +58,11 @@ const pool = new Pool(
 // Ensure every PostgreSQL connection in the pool uses UTC timezone
 pool.on("connect", (client) => {
     client.query("SET timezone = 'UTC'").catch(() => {});
+});
+
+// Prevent uncaught pool/idle-socket errors (e.g. Neon PgBouncer drops) from crashing or hanging
+pool.on("error", (err) => {
+    logger.error("Unexpected PostgreSQL pool error", { error: err?.message });
 });
 
 export default pool;

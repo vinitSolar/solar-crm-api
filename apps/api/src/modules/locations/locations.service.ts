@@ -1,5 +1,5 @@
 import { locationsRepository } from './locations.repository.js';
-import { getOrSetCache } from '@packages/redis/index.js';
+import { getOrSetCache, safeCacheGet, safeCacheSet } from '@packages/redis/index.js';
 import type { State, District, City } from './locations.types.js';
 
 const ONE_DAY_SECONDS = 86400;
@@ -27,7 +27,16 @@ export class LocationsService {
     }
 
     public async getLocalitiesByPincode(pincode: number): Promise<any[]> {
-        return getOrSetCache(`cache:locations:localities:${pincode}`, ONE_WEEK_SECONDS, () => locationsRepository.getLocalitiesByPincode(pincode));
+        const cacheKey = `cache:locations:localities:${pincode}`;
+        const cached = await safeCacheGet<any[]>(cacheKey);
+        if (cached && cached.length > 0) {
+            return cached;
+        }
+        const localities = await locationsRepository.getLocalitiesByPincode(pincode);
+        if (localities.length > 0) {
+            safeCacheSet(cacheKey, localities, ONE_WEEK_SECONDS).catch(() => {});
+        }
+        return localities;
     }
 }
 

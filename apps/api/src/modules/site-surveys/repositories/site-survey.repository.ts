@@ -153,7 +153,7 @@ export class SiteSurveyRepository {
                    l.city AS "leadCity",
                    l.state AS "leadState",
                    l.pin_code AS "leadPinCode",
-                   COALESCE(l.final_system_size, l.system_size) AS "leadSystemSize",
+                   l.system_size AS "leadSystemSize",
                    TRIM(CONCAT(u.first_name, ' ', COALESCE(u.last_name, ''))) AS "assignedUserName"
             FROM site_surveys ss
             LEFT JOIN LATERAL (SELECT note FROM notes WHERE tenant_uid = ss.tenant_uid AND module = 'site_survey' AND module_uid = ss.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true

@@ -4,7 +4,7 @@ import { BankDetailController } from "../controllers/bank-detail.controller.js";
 import { BankDetailService } from "../services/bank-detail.service.js";
 import { BankDetailRepository } from "../repositories/bank-detail.repository.js";
 import { createBankDetailSchema, updateBankDetailSchema, validateBankDetailRequest } from "../validators/bank-detail.validator.js";
-import { authenticate, authorizeRoleName } from "../../auth/middleware/auth.middleware.js";
+import { authenticate } from "../../auth/middleware/auth.middleware.js";
 import pool from "@packages/connection.js";
 import { requirePermission } from "../../../middlewares/permission.middleware.js";
 
@@ -34,7 +34,6 @@ export function createBankDetailRouter(): Router {
     router.get(
         "/",
         requirePermission("BANK_DETAILS", "can_view"),
-        authorizeRoleName("Master"),
         controller.getAll
     );
 
@@ -42,7 +41,6 @@ export function createBankDetailRouter(): Router {
     router.post(
         "/",
         requirePermission("BANK_DETAILS", "can_create"),
-        authorizeRoleName("Master"),
         upload.single("qrCode"),
         validateBankDetailRequest(createBankDetailSchema),
         controller.create
@@ -52,7 +50,6 @@ export function createBankDetailRouter(): Router {
     router.put(
         "/:uid",
         requirePermission("BANK_DETAILS", "can_edit"),
-        authorizeRoleName("Master"),
         upload.single("qrCode"),
         validateBankDetailRequest(updateBankDetailSchema),
         controller.update
@@ -62,7 +59,6 @@ export function createBankDetailRouter(): Router {
     router.delete(
         "/:uid",
         requirePermission("BANK_DETAILS", "can_delete"),
-        authorizeRoleName("Master"),
         controller.delete
     );
 

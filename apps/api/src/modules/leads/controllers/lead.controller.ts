@@ -106,6 +106,23 @@ export class LeadController {
         }
     };
 
+    exportLeads = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const authReq = req as IAuthenticatedRequest;
+            const tenantUid = authReq.tenantUid;
+            const userUid = authReq.user.uid;
+            const roleUid = authReq.roleUid || authReq.user.roleUid;
+
+            const { buffer, filename, count } = await this.service.exportLeadsExcel(tenantUid, userUid, roleUid, req.body);
+            res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+            res.setHeader("X-Export-Count", String(count));
+            res.status(200).send(buffer);
+        } catch (error) {
+            next(error);
+        }
+    };
+
     updateLead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const authReq = req as IAuthenticatedRequest;

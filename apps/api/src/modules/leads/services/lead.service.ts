@@ -15,6 +15,7 @@ import { notificationService, NOTIFICATION_CHANNEL, NOTIFICATION_TEMPLATE, email
 import { statusEventBus, STATUS_EVENTS } from "../../automation/index.js";
 import pool from "@packages/connection.js";
 import { CustomerHistoryService } from "../../customer-history/index.js";
+import * as XLSX from "xlsx";
 
 export class LeadService {
     private readonly repository: LeadRepository;
@@ -1225,5 +1226,131 @@ export class LeadService {
         assignedTo?: string | null
     ) {
         return this.followUpRepository.findConflict(tenantUid, followUpDate, excludeLeadUid, assignedTo);
+    }
+
+    async exportLeadsExcel(
+        tenantUid: string,
+        userUid: string,
+        roleUid: string,
+        query: {
+            mode?: "filtered" | "all";
+            search?: string;
+            statusUid?: string;
+            leadSourceName?: string;
+            leadSourceUid?: string;
+            assignedTo?: string;
+            location?: string;
+            minCapacity?: number;
+            maxCapacity?: number;
+            startDate?: string;
+            endDate?: string;
+            sortBy?: "newest_first" | "recently_updated" | "oldest_first" | "name_asc" | "name_desc" | "capacity_desc" | "capacity_asc";
+        }
+    ): Promise<{ buffer: Buffer; filename: string; count: number }> {
+        const role = await this.roleRepository.getRoleByUid(roleUid, tenantUid);
+        const showAllLeads = role?.show_all_leads === 1;
+        const mode = query.mode === "all" ? "all" : "filtered";
+        const assignedTo = showAllLeads ? (mode === "all" ? undefined : query.assignedTo || undefined) : userUid;
+
+        const leads = await this.repository.getForExport(tenantUid, {
+            mode,
+            ...(assignedTo ? { assignedTo } : {}),
+            ...(query.search ? { search: query.search } : {}),
+            ...(query.statusUid ? { statusUid: query.statusUid } : {}),
+            ...(query.leadSourceName ? { leadSourceName: query.leadSourceName } : {}),
+            ...(query.leadSourceUid ? { leadSourceUid: query.leadSourceUid } : {}),
+            ...(query.location ? { location: query.location } : {}),
+            ...(query.minCapacity !== undefined ? { minCapacity: query.minCapacity } : {}),
+            ...(query.maxCapacity !== undefined ? { maxCapacity: query.maxCapacity } : {}),
+            ...(query.startDate ? { startDate: query.startDate } : {}),
+            ...(query.endDate ? { endDate: query.endDate } : {}),
+            ...(query.sortBy ? { sortBy: query.sortBy } : {}),
+        });
+
+        const categoryLabel = (category?: number | null) => {
+            switch (Number(category)) {
+                case 2:
+                    return "EWS";
+                case 3:
+                    return "OBC";
+                case 4:
+                    return "SC/ST";
+                default:
+                    return "General / Open";
+            }
+        };
+
+        const formatDateOnly = (value?: Date | string | null) => {
+            if (!value) return "";
+            const d = new Date(value);
+            if (isNaN(d.getTime())) return "";
+            return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+        };
+
+        const formatDateTime = (value?: Date | string | null) => {
+            if (!value) return "";
+            const d = new Date(value);
+            if (isNaN(d.getTime())) return "";
+            return d.toLocaleString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+        };
+
+        const rows = leads.map((lead) => ({
+            "Lead Number": lead.leadNumber || "",
+            "Customer Name": [lead.firstName, lead.lastName].filter(Boolean).join(" ") || "Unnamed lead",
+            "Mobile Number": lead.mobileNumber || "",
+            "Alternate Number": lead.alternateNumber || "",
+            Email: lead.email || "",
+            Locality: lead.locality || "",
+            City: lead.city || "",
+            State: lead.state || "",
+            "PIN Code": lead.pinCode || "",
+            Address: lead.address || "",
+            "Consumer Number": lead.consumerAccountNumber || "",
+            Category: categoryLabel(lead.category),
+            "Lead Source": lead.sourceName || "",
+            "Referred By": lead.referredBy || "",
+            Status: lead.statusName || "",
+            "System Size (kW)": Number(lead.systemSize || 0),
+            "Monthly Bill (INR)": Number(lead.monthlyBillAmount || 0),
+            "Assigned To": lead.assignedUserName || "Unassigned",
+            "Follow-up Date": formatDateTime(lead.followUpDate),
+            Remarks: lead.remarks || "",
+            "Created At": formatDateOnly(lead.createdAt),
+        }));
+
+        const worksheet = XLSX.utils.json_to_sheet(rows);
+        const keys = Object.keys(rows[0] ?? {
+            "Lead Number": "",
+            "Customer Name": "",
+            "Mobile Number": "",
+            Email: "",
+            City: "",
+            State: "",
+            Status: "",
+        });
+        worksheet["!cols"] = keys.map((key) => {
+            const maxLen = Math.max(
+                key.length,
+                ...rows.map((r) => String((r as Record<string, unknown>)[key] ?? "").length)
+            );
+            return { wch: Math.min(Math.max(maxLen + 2, 12), 42) };
+        });
+
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Leads");
+        const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        const prefix = mode === "all" ? "leads-all" : "leads-filtered";
+        return {
+            buffer,
+            filename: `${prefix}-${dateStamp}.xlsx`,
+            count: leads.length,
+        };
     }
 }

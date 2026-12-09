@@ -224,6 +224,26 @@ export const getAllSchema = z.object({
     }),
 });
 
+export const exportLeadsSchema = z.object({
+    body: z.object({
+        mode: z.enum(["filtered", "all"]).optional().default("filtered"),
+        search: z.string().optional(),
+        statusUid: z.string().uuid("Invalid status UID format").optional().or(z.literal("")),
+        leadSourceName: z.string().optional(),
+        leadSourceUid: z.string().uuid("Invalid lead source UID format").optional().or(z.literal("")),
+        assignedTo: z.string().uuid("Invalid user UID format").optional().or(z.literal("")),
+        location: z.string().optional(),
+        minCapacity: z.coerce.number().min(0).optional(),
+        maxCapacity: z.coerce.number().min(0).optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        sortBy: z
+            .enum(["newest_first", "recently_updated", "oldest_first", "name_asc", "name_desc", "capacity_desc", "capacity_asc"])
+            .optional()
+            .default("newest_first"),
+    }),
+});
+
 export const validateLeadRequest = (schema: z.ZodSchema) => {
     return async (req: Request, res: Response, next: NextFunction) => {
         try {

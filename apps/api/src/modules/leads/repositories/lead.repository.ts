@@ -171,37 +171,38 @@ export class LeadRepository {
         assignedTo?: string
     ): Promise<{ rows: ILead[]; total: number }> {
         const params: any[] = [tenantUid];
-        let whereClause = "tenant_uid = $1";
+        let whereClause = "l.tenant_uid = $1";
 
-        if (status === "active") whereClause += " AND is_deleted = 0";
-        else if (status === "deleted") whereClause += " AND is_deleted = 1";
+        if (status === "active") whereClause += " AND l.is_deleted = 0";
+        else if (status === "deleted") whereClause += " AND l.is_deleted = 1";
 
         if (assignedTo) {
             params.push(assignedTo);
-            whereClause += ` AND assigned_to = $${params.length}`;
+            whereClause += ` AND l.assigned_to = $${params.length}`;
         }
 
         if (search) {
             params.push(`%${search}%`);
             const searchIndex = params.length;
             whereClause += ` AND (
-                lead_number ILIKE $${searchIndex} OR
-                first_name ILIKE $${searchIndex} OR 
-                last_name ILIKE $${searchIndex} OR 
-                mobile_number ILIKE $${searchIndex} OR 
-                email ILIKE $${searchIndex}
+                l.lead_number ILIKE $${searchIndex} OR
+                l.first_name ILIKE $${searchIndex} OR
+                l.last_name ILIKE $${searchIndex} OR
+                CONCAT_WS(' ', l.first_name, l.last_name) ILIKE $${searchIndex} OR
+                l.mobile_number ILIKE $${searchIndex} OR
+                l.alternate_number ILIKE $${searchIndex} OR
+                l.email ILIKE $${searchIndex} OR
+                l.address ILIKE $${searchIndex} OR
+                l.landmark ILIKE $${searchIndex} OR
+                l.locality ILIKE $${searchIndex} OR
+                l.city ILIKE $${searchIndex} OR
+                l.state ILIKE $${searchIndex} OR
+                l.pin_code ILIKE $${searchIndex}
             )`;
         }
 
         const countResult = await this.pool.query(
-            `SELECT COUNT(*) FROM leads l WHERE ${whereClause
-                .replace(/tenant_uid/g, 'l.tenant_uid')
-                .replace(/is_deleted/g, 'l.is_deleted')
-                .replace(/assigned_to/g, 'l.assigned_to')
-                .replace(/first_name/g, 'l.first_name')
-                .replace(/last_name/g, 'l.last_name')
-                .replace(/mobile_number/g, 'l.mobile_number')
-                .replace(/email/g, 'l.email')}`,
+            `SELECT COUNT(*) FROM leads l WHERE ${whereClause}`,
             params
         );
         const total = parseInt(countResult.rows[0].count, 10);
@@ -216,14 +217,7 @@ export class LeadRepository {
              LEFT JOIN lead_statuses ls ON l.status_uid = ls.uid 
              LEFT JOIN lead_sources lsrc ON l.lead_source_uid = lsrc.uid
              LEFT JOIN users u ON l.assigned_to = u.uid
-             WHERE ${whereClause
-                .replace(/tenant_uid/g, 'l.tenant_uid')
-                .replace(/is_deleted/g, 'l.is_deleted')
-                .replace(/assigned_to/g, 'l.assigned_to')
-                .replace(/first_name/g, 'l.first_name')
-                .replace(/last_name/g, 'l.last_name')
-                .replace(/mobile_number/g, 'l.mobile_number')
-                .replace(/email/g, 'l.email')} 
+             WHERE ${whereClause} 
              ORDER BY l.created_at DESC 
              LIMIT $${params.length - 1} OFFSET $${params.length}`,
             params
@@ -815,10 +809,18 @@ export class LeadRepository {
             const sIdx = baseParams.length;
             sharedWhereClause += ` AND (
                 l.lead_number ILIKE $${sIdx} OR
-                l.first_name ILIKE $${sIdx} OR 
-                l.last_name ILIKE $${sIdx} OR 
-                l.mobile_number ILIKE $${sIdx} OR 
-                l.email ILIKE $${sIdx}
+                l.first_name ILIKE $${sIdx} OR
+                l.last_name ILIKE $${sIdx} OR
+                CONCAT_WS(' ', l.first_name, l.last_name) ILIKE $${sIdx} OR
+                l.mobile_number ILIKE $${sIdx} OR
+                l.alternate_number ILIKE $${sIdx} OR
+                l.email ILIKE $${sIdx} OR
+                l.address ILIKE $${sIdx} OR
+                l.landmark ILIKE $${sIdx} OR
+                l.locality ILIKE $${sIdx} OR
+                l.city ILIKE $${sIdx} OR
+                l.state ILIKE $${sIdx} OR
+                l.pin_code ILIKE $${sIdx}
             )`;
         }
 
@@ -925,6 +927,177 @@ export class LeadRepository {
         const total = filters.statusUid ? (statusCounts[filters.statusUid] ?? 0) : allCount;
 
         return { rows, hasMore, total, allCount, statusCounts };
+    }
+
+    async getForExport(
+        tenantUid: string,
+        filters: {
+            mode?: "filtered" | "all";
+            search?: string;
+            statusUid?: string;
+            leadSourceName?: string;
+            leadSourceUid?: string;
+            assignedTo?: string;
+            location?: string;
+            minCapacity?: number;
+            maxCapacity?: number;
+            startDate?: string;
+            endDate?: string;
+            sortBy?: "newest_first" | "recently_updated" | "oldest_first" | "name_asc" | "name_desc" | "capacity_desc" | "capacity_asc";
+        } = {}
+    ): Promise<ILead[]> {
+        const params: any[] = [tenantUid];
+        let whereClause = "l.tenant_uid = $1";
+        const mode = filters.mode ?? "filtered";
+
+        if (filters.assignedTo) {
+            params.push(filters.assignedTo);
+            whereClause += ` AND l.assigned_to = $${params.length}`;
+        }
+
+        if (mode === "all") {
+            // Never export archived status leads in Export All
+            whereClause += ` AND l.is_deleted = 0 AND LOWER(TRIM(COALESCE(ls.name, ''))) NOT IN ('archive', 'archived')`;
+        } else {
+            let isArchiveStatusFilter = false;
+            if (filters.statusUid) {
+                const archiveCheck = await this.pool.query(
+                    `SELECT 1 FROM lead_statuses
+                     WHERE uid::varchar = $1 AND tenant_uid::varchar = $2 AND is_deleted = 0
+                       AND LOWER(TRIM(name)) IN ('archive', 'archived')
+                     LIMIT 1`,
+                    [filters.statusUid, tenantUid]
+                );
+                isArchiveStatusFilter = archiveCheck.rows.length > 0;
+            }
+
+            if (isArchiveStatusFilter) {
+                params.push(filters.statusUid);
+                whereClause += ` AND l.is_deleted = 1 AND l.status_uid = $${params.length}`;
+            } else {
+                whereClause += ` AND l.is_deleted = 0 AND LOWER(TRIM(COALESCE(ls.name, ''))) NOT IN ('archive', 'archived')`;
+                if (filters.statusUid) {
+                    params.push(filters.statusUid);
+                    whereClause += ` AND l.status_uid = $${params.length}`;
+                }
+            }
+
+            if (filters.leadSourceUid) {
+                params.push(filters.leadSourceUid);
+                whereClause += ` AND l.lead_source_uid = $${params.length}`;
+            }
+
+            if (filters.leadSourceName && filters.leadSourceName.trim()) {
+                params.push(filters.leadSourceName.trim().toLowerCase());
+                whereClause += ` AND LOWER(TRIM(COALESCE(lsrc.name, ''))) = $${params.length}`;
+            }
+
+            if (filters.location && filters.location.trim()) {
+                const rawLoc = filters.location.trim();
+                params.push(rawLoc.toLowerCase());
+                const exactIdx = params.length;
+                params.push(`%${rawLoc}%`);
+                const likeIdx = params.length;
+                whereClause += ` AND (
+                    LOWER(TRIM(CONCAT_WS(', ', NULLIF(TRIM(l.city), ''), NULLIF(TRIM(l.state), '')))) = $${exactIdx} OR
+                    l.city ILIKE $${likeIdx} OR
+                    l.state ILIKE $${likeIdx} OR
+                    l.locality ILIKE $${likeIdx} OR
+                    l.address ILIKE $${likeIdx} OR
+                    l.pin_code ILIKE $${likeIdx}
+                )`;
+            }
+
+            if (filters.minCapacity !== undefined && Number.isFinite(Number(filters.minCapacity))) {
+                params.push(Number(filters.minCapacity));
+                whereClause += ` AND COALESCE(l.system_size, 0) >= $${params.length}`;
+            }
+
+            if (filters.maxCapacity !== undefined && Number.isFinite(Number(filters.maxCapacity))) {
+                params.push(Number(filters.maxCapacity));
+                whereClause += ` AND COALESCE(l.system_size, 0) <= $${params.length}`;
+            }
+
+            if (filters.startDate) {
+                const d = new Date(filters.startDate);
+                if (!isNaN(d.getTime())) {
+                    params.push(d);
+                    whereClause += ` AND l.created_at >= $${params.length}`;
+                }
+            }
+
+            if (filters.endDate) {
+                const d = new Date(filters.endDate);
+                if (!isNaN(d.getTime())) {
+                    params.push(d);
+                    whereClause += ` AND l.created_at <= $${params.length}`;
+                }
+            }
+
+            if (filters.search && filters.search.trim()) {
+                params.push(`%${filters.search.trim()}%`);
+                const sIdx = params.length;
+                whereClause += ` AND (
+                    l.lead_number ILIKE $${sIdx} OR
+                    l.first_name ILIKE $${sIdx} OR
+                    l.last_name ILIKE $${sIdx} OR
+                    CONCAT_WS(' ', l.first_name, l.last_name) ILIKE $${sIdx} OR
+                    l.mobile_number ILIKE $${sIdx} OR
+                    l.alternate_number ILIKE $${sIdx} OR
+                    l.email ILIKE $${sIdx} OR
+                    l.address ILIKE $${sIdx} OR
+                    l.landmark ILIKE $${sIdx} OR
+                    l.locality ILIKE $${sIdx} OR
+                    l.city ILIKE $${sIdx} OR
+                    l.state ILIKE $${sIdx} OR
+                    l.pin_code ILIKE $${sIdx} OR
+                    lsrc.name ILIKE $${sIdx} OR
+                    CONCAT_WS(' ', u.first_name, u.last_name) ILIKE $${sIdx} OR
+                    ls.name ILIKE $${sIdx} OR
+                    n.note ILIKE $${sIdx}
+                )`;
+            }
+        }
+
+        let orderByClause = "l.created_at DESC";
+        switch (filters.sortBy) {
+            case "recently_updated":
+                orderByClause = "COALESCE(l.updated_at, l.created_at) DESC";
+                break;
+            case "oldest_first":
+                orderByClause = "l.created_at ASC";
+                break;
+            case "name_asc":
+                orderByClause = "LOWER(TRIM(CONCAT_WS(' ', l.first_name, l.last_name))) ASC";
+                break;
+            case "name_desc":
+                orderByClause = "LOWER(TRIM(CONCAT_WS(' ', l.first_name, l.last_name))) DESC";
+                break;
+            case "capacity_desc":
+                orderByClause = "COALESCE(l.system_size, 0) DESC, l.created_at DESC";
+                break;
+            case "capacity_asc":
+                orderByClause = "COALESCE(l.system_size, 0) ASC, l.created_at DESC";
+                break;
+            case "newest_first":
+            default:
+                orderByClause = "l.created_at DESC";
+                break;
+        }
+
+        const result = await this.pool.query(
+            `SELECT ${LEAD_JOIN_COLUMNS}, ${LEAD_RELATIONS_COLUMNS}
+             FROM leads l
+             LEFT JOIN LATERAL (SELECT note FROM notes WHERE module = 'lead' AND module_uid = l.uid AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1) n ON true
+             LEFT JOIN lead_statuses ls ON l.status_uid = ls.uid
+             LEFT JOIN lead_sources lsrc ON l.lead_source_uid = lsrc.uid
+             LEFT JOIN users u ON l.assigned_to = u.uid
+             WHERE ${whereClause}
+             ORDER BY ${orderByClause}`,
+            params
+        );
+
+        return result.rows as ILead[];
     }
 
 }

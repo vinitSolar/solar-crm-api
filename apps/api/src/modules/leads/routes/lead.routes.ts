@@ -14,6 +14,7 @@ import {
     paginationSchema,
     cursorPaginationSchema,
     changeLeadStatusSchema,
+    exportLeadsSchema,
     validateLeadRequest,
 } from "../validators/lead.validator.js";
 import { authenticate } from "../../auth/middleware/auth.middleware.js";
@@ -111,6 +112,13 @@ function createLeadRouter(): Router {
         requirePermission("LEADS", "can_view"),
         validateLeadRequest(paginationSchema),
         controller.getLeadsPaginated,
+    );
+
+    router.post(
+        "/export",
+        requirePermission("LEADS", "can_view"),
+        validateLeadRequest(exportLeadsSchema),
+        controller.exportLeads,
     );
 
     router.post(

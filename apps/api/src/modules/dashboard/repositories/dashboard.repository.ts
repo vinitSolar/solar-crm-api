@@ -238,6 +238,7 @@ export class DashboardRepository {
           COUNT(*) FILTER (WHERE pm.is_deleted = 0 AND COALESCE(pm.is_active, 1) = 1)::int AS paid_count,
           0::int AS pending_count
          FROM payments pm
+         JOIN leads l ON pm.lead_uid::text = l.uid::text AND l.is_deleted = 0
          WHERE ${tWhere("pm")}`,
         filterParams,
       ),
@@ -252,7 +253,9 @@ export class DashboardRepository {
           COALESCE(SUM(COALESCE(st.approved_subsidy_amount, 0)) FILTER (WHERE st.is_deleted = 0), 0)::float8 AS total_approved,
           COALESCE(SUM(COALESCE(st.received_subsidy_amount, 0)) FILTER (WHERE st.is_deleted = 0), 0)::float8 AS total_received
          FROM subsidy_trackers st
-         WHERE ${tWhere("st")}`,
+         WHERE st.lead_uid IS NOT NULL
+           AND EXISTS (SELECT 1 FROM leads l WHERE l.uid::text = st.lead_uid::text AND l.is_deleted = 0)
+           AND ${tWhere("st")}`,
         filterParams,
       ),
       this.pool.query(
@@ -311,6 +314,7 @@ export class DashboardRepository {
       this.pool.query(
         `SELECT TO_CHAR(DATE_TRUNC('month', pm.payment_date), 'YYYY-MM') AS month_key, COALESCE(SUM(pm.amount), 0)::float8 AS revenue
          FROM payments pm
+         JOIN leads l ON pm.lead_uid::text = l.uid::text AND l.is_deleted = 0
          WHERE pm.is_deleted = 0 AND COALESCE(pm.is_active, 1) = 1 AND pm.payment_date >= DATE_TRUNC('month', CURRENT_TIMESTAMP) - INTERVAL '5 months' AND ${tWhere("pm")}
          GROUP BY 1`,
         filterParams,
@@ -412,13 +416,17 @@ export class DashboardRepository {
                WHERE p.is_deleted = 0 GROUP BY p.tenant_uid::text
              ) pc ON pc.tuid = t.uid::text
              LEFT JOIN (
-               SELECT tenant_uid::text AS tuid,
-                 COALESCE(SUM(amount) FILTER (WHERE COALESCE(is_active, 1) = 1), 0)::float8 AS collected
-               FROM payments WHERE is_deleted = 0 GROUP BY tenant_uid::text
+               SELECT pm.tenant_uid::text AS tuid,
+                 COALESCE(SUM(pm.amount) FILTER (WHERE COALESCE(pm.is_active, 1) = 1), 0)::float8 AS collected
+               FROM payments pm
+               JOIN leads l ON pm.lead_uid::text = l.uid::text AND l.is_deleted = 0
+               WHERE pm.is_deleted = 0 GROUP BY pm.tenant_uid::text
              ) pmc ON pmc.tuid = t.uid::text
              LEFT JOIN (
-               SELECT tenant_uid::text AS tuid, COUNT(*)::int AS cnt
-               FROM subsidy_trackers WHERE is_deleted = 0 GROUP BY tenant_uid::text
+               SELECT st.tenant_uid::text AS tuid, COUNT(*)::int AS cnt
+               FROM subsidy_trackers st
+               JOIN leads l ON st.lead_uid::text = l.uid::text AND l.is_deleted = 0
+               WHERE st.is_deleted = 0 GROUP BY st.tenant_uid::text
              ) stc ON stc.tuid = t.uid::text
              LEFT JOIN (
                SELECT u.tenant_uid::text AS tuid, COUNT(*)::int AS cnt

@@ -88,6 +88,7 @@ export interface ILead {
     isQuickLead?: number | null;
     isFollowUp?: number | null;
     followUpCount?: number | null;
+    paymentCount?: number | null;
     notifyWithEmail?: number | null;
     isSurveyDone?: boolean | number | null;
     hasSurvey?: boolean | number | null;
@@ -208,6 +209,7 @@ export interface ILeadSafe {
     isQuickLead?: number | null;
     isFollowUp?: number | null;
     followUpCount?: number | null;
+    paymentCount?: number | null;
     notifyWithEmail?: number | null;
     isSurveyDone?: boolean | number | null;
     hasSurvey?: boolean | number | null;

@@ -67,7 +67,12 @@ const LEAD_RELATIONS_COLUMNS = `
             FROM site_surveys ss
             WHERE ss.lead_uid = l.uid AND ss.is_deleted = 0 AND ss.status IN (0, 1, 3)
         )
-    ) AS "hasSurvey"
+    ) AS "hasSurvey",
+    (
+        SELECT COUNT(*)::int
+        FROM payments pm
+        WHERE pm.lead_uid::varchar = l.uid AND pm.is_deleted = 0
+    ) AS "paymentCount"
 `;
 
 export class LeadRepository {
@@ -373,6 +378,20 @@ export class LeadRepository {
                 [deletedBy, uid, tenantUid]
             );
 
+            // 6. Soft-delete connected payments & subsidy trackers
+            await client.query(
+                `UPDATE payments
+                 SET is_active = 0, is_deleted = 1, updated_at = CURRENT_TIMESTAMP, deleted_by = $1
+                 WHERE lead_uid::varchar = $2 AND tenant_uid::varchar = $3 AND is_deleted = 0`,
+                [deletedBy, uid, tenantUid]
+            );
+            await client.query(
+                `UPDATE subsidy_trackers
+                 SET is_deleted = 1, updated_at = CURRENT_TIMESTAMP, updated_by = $1
+                 WHERE lead_uid::varchar = $2 AND tenant_uid::varchar = $3 AND is_deleted = 0`,
+                [deletedBy, uid, tenantUid]
+            );
+
             await client.query("COMMIT");
             return true;
         } catch (error) {
@@ -427,6 +446,18 @@ export class LeadRepository {
                  SET is_deleted = 0, is_active = 1, updated_at = CURRENT_TIMESTAMP
                  WHERE lead_uid = $1 AND tenant_uid = $2 AND is_deleted = 1 AND status = 'scheduled'`,
                 [uid, tenantUid]
+            );
+            await client.query(
+                `UPDATE payments
+                 SET is_deleted = 0, is_active = 1, updated_at = CURRENT_TIMESTAMP, updated_by = $1
+                 WHERE lead_uid::varchar = $2 AND tenant_uid::varchar = $3 AND is_deleted = 1`,
+                [updatedBy, uid, tenantUid]
+            );
+            await client.query(
+                `UPDATE subsidy_trackers
+                 SET is_deleted = 0, updated_at = CURRENT_TIMESTAMP, updated_by = $1
+                 WHERE lead_uid::varchar = $2 AND tenant_uid::varchar = $3 AND is_deleted = 1`,
+                [updatedBy, uid, tenantUid]
             );
 
             await client.query("COMMIT");

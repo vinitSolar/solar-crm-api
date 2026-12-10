@@ -5,6 +5,8 @@ import { PRODUCT_CATEGORY_MESSAGES } from "../constants/product-category.constan
 export const createProductCategorySchema = z.object({
     name: z.string({ message: "Name is required" }).min(1, "Name is required").max(255),
     description: z.string().optional(),
+    termsAndConditions: z.string().max(2000).optional().nullable(),
+    terms_and_conditions: z.string().max(2000).optional().nullable(),
     sortOrder: z.coerce.number().optional(),
     specifications: z.preprocess((val) => {
         if (val === undefined || val === null || val === "") return [];
@@ -22,6 +24,8 @@ export const createProductCategorySchema = z.object({
 export const updateProductCategorySchema = z.object({
     name: z.string().min(1).max(255).optional(),
     description: z.string().optional(),
+    termsAndConditions: z.string().max(2000).optional().nullable(),
+    terms_and_conditions: z.string().max(2000).optional().nullable(),
     sortOrder: z.coerce.number().optional(),
     isActive: z.coerce.number().min(0).max(1).optional(),
     specifications: z.preprocess((val) => {

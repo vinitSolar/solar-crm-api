@@ -1209,6 +1209,7 @@ export class QuotationService {
                     categoryName: item.categoryName ?? null,
                     categoryUid: item.categoryUid ?? null,
                     categoryImage: resolvedCatImg,
+                    categoryTermsAndConditions: item.categoryTermsAndConditions ?? null,
                     capacity: item.capacity ?? null,
                     capacityUnit: item.capacityUnit ?? null,
                     warranty: item.warranty ?? null,

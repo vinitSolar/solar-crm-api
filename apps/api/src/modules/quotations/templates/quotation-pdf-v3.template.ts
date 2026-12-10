@@ -774,6 +774,32 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     return 'AC Cable:';
   }
 
+  function escapeBomHtml(text: string): string {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/\r?\n/g, '<br/>');
+  }
+
+  function renderCategoryTermsHtml(catItems: Array<(typeof items)[0]>): string {
+    const unique = Array.from(
+      new Set(
+        catItems
+          .map(i => (i.categoryTermsAndConditions ?? '').trim())
+          .filter(Boolean)
+      )
+    );
+    if (unique.length === 0) return '';
+    return unique
+      .map(text => {
+        const clean = text.replace(/^\*\s*/, '');
+        return `<div class="bom-card-terms">* ${escapeBomHtml(clean)}</div>`;
+      })
+      .join('');
+  }
+
   // ── Panel Section HTML ──
   let bomPanelHtml = '';
   if (bomGroups.panel.length > 0) {
@@ -868,6 +894,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           </div>
           <div class="bom-card-content">
             ${panelContentHtml}
+            ${renderCategoryTermsHtml(panelItems)}
           </div>
         </div>
         <span class="bom-card-tag">Panel</span>
@@ -965,6 +992,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           </div>
           <div class="bom-card-content">
             ${inverterContentHtml}
+            ${renderCategoryTermsHtml(inverterItems)}
           </div>
         </div>
         <span class="bom-card-tag">Inverter</span>
@@ -1027,6 +1055,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           <div class="bom-card-content">
             <div class="bom-cable-grid-4">${firstRowHtml}</div>
             ${restRowHtml ? `<div class="bom-cable-grid-2" style="margin-top:6px;">${restRowHtml}</div>` : ''}
+            ${renderCategoryTermsHtml(cableItems)}
           </div>
         </div>
         <span class="bom-card-tag">Cables</span>
@@ -1082,6 +1111,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             <div class="bom-struct-list">
               ${rowsHtml}
             </div>
+            ${renderCategoryTermsHtml(structItems)}
           </div>
         </div>
         <span class="bom-card-tag">Structure</span>
@@ -1144,6 +1174,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
               <div class="bom-struct-list">
                 ${rowsHtml}
               </div>
+              ${renderCategoryTermsHtml(accItems)}
             </div>
           </div>
           <span class="bom-card-tag">Accessories</span>
@@ -1207,6 +1238,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
               <div class="bom-db-v">${miscVal}</div>
             </div>
           </div>
+          ${renderCategoryTermsHtml(dbItems)}
         </div>
       </div>
       <span class="bom-card-tag">Balance of System</span>
@@ -1252,6 +1284,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             <div class="bom-struct-list">
               ${rowsHtml}
             </div>
+            ${renderCategoryTermsHtml(catItems)}
           </div>
         </div>
         <span class="bom-card-tag">${catName}</span>
@@ -2571,6 +2604,15 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     color:#334155;
     line-height:1.25;
     word-break:break-word;
+  }
+
+  .bom-card-terms{
+    margin-top:6px;
+    font-size:8px;
+    font-style:italic;
+    font-weight:400;
+    color:#475569;
+    line-height:1.25;
   }
 
   /* ========================================================

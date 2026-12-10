@@ -5,6 +5,7 @@ export interface IProductCategorySafe {
     uid: string;
     name: string;
     description: string | null;
+    termsAndConditions: string | null;
     image: string | null;
     sortOrder: number;
     isDynamic: boolean;
@@ -19,6 +20,7 @@ export const toProductCategorySafe = (category: IProductCategory): IProductCateg
         uid: category.uid,
         name: category.name,
         description: category.description,
+        termsAndConditions: category.termsAndConditions ?? (category as any).terms_and_conditions ?? null,
         image: storageService.getPublicUrl(category.image),
         sortOrder: category.sortOrder,
         isDynamic: (category.isDynamic === 1 || (category as any).is_dynamic === 1),

@@ -14,6 +14,12 @@ const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
  */
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
 
+/**
+ * CIN Number format: 21 characters
+ * Example: U40106GJ2023PTC123456
+ */
+const CIN_REGEX = /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$/;
+
 const parseJsonPreprocess = (val: unknown) => {
     if (typeof val === "string") {
         try {
@@ -83,7 +89,9 @@ export const createFranchiseSchema = z.object({
             panNumber: z.string()
                 .min(1, FRANCHISE_MESSAGES.PAN_NUMBER_REQUIRED)
                 .regex(PAN_REGEX, FRANCHISE_MESSAGES.PAN_NUMBER_INVALID),
-            cinNumber: z.string().max(25).optional(),
+            cinNumber: z.string()
+                .min(1, FRANCHISE_MESSAGES.CIN_NUMBER_REQUIRED)
+                .regex(CIN_REGEX, FRANCHISE_MESSAGES.CIN_NUMBER_INVALID),
             msmeRegistrationNumber: z.string().max(50).optional(),
             tradeLicenseNumber: z.string().max(50).optional(),
             businessAddress: z.string().optional(),

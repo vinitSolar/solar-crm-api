@@ -37,10 +37,16 @@ export class ProductCategoryService {
             }
         }
 
+        const termsAndConditions =
+            data.termsAndConditions !== undefined
+                ? data.termsAndConditions
+                : data.terms_and_conditions;
+
         const category = await this.repository.create({
             uid: categoryUid,
             name: data.name,
             ...(data.description !== undefined ? { description: data.description } : {}),
+            ...(termsAndConditions !== undefined ? { termsAndConditions: termsAndConditions ? String(termsAndConditions).trim() : null } : {}),
             ...(imageUrl !== undefined ? { image: imageUrl } : {}),
             ...(data.sortOrder !== undefined ? { sortOrder: data.sortOrder } : {}),
             createdBy: userUid,
@@ -87,8 +93,14 @@ export class ProductCategoryService {
             }
         }
 
+        const termsAndConditions =
+            data.termsAndConditions !== undefined
+                ? data.termsAndConditions
+                : data.terms_and_conditions;
+
         const updated = await this.repository.update(uid, {
             ...data,
+            ...(termsAndConditions !== undefined ? { termsAndConditions: termsAndConditions ? String(termsAndConditions).trim() : null } : {}),
             ...(imageUrl !== undefined ? { image: imageUrl } : {}),
             updatedBy: userUid,
         });

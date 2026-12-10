@@ -69,6 +69,7 @@ export interface IQuotationItem {
     categoryName?: string | null;
     categoryUid?: string | null;
     categoryImage?: string | null;
+    categoryTermsAndConditions?: string | null;
     capacity?: string | null;
     capacityUnit?: string | null;
     warranty?: string | null;

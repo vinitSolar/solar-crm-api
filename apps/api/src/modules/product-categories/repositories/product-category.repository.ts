@@ -8,7 +8,7 @@ export class ProductCategoryRepository {
         this.pool = pool;
     }
 
-    async create(data: { uid: string; name: string; description?: string; image?: string; sortOrder?: number; createdBy: string }): Promise<IProductCategory> {
+    async create(data: { uid: string; name: string; description?: string; termsAndConditions?: string | null; image?: string; sortOrder?: number; createdBy: string }): Promise<IProductCategory> {
         let sortOrder = data.sortOrder;
         if (sortOrder === undefined || sortOrder === null) {
             const maxRes = await this.pool.query(
@@ -18,15 +18,15 @@ export class ProductCategoryRepository {
         }
 
         const result = await this.pool.query(
-            `INSERT INTO product_categories (uid, name, description, image, sort_order, created_by)
-             VALUES ($1, $2, $3, $4, $5, $6)
+            `INSERT INTO product_categories (uid, name, description, terms_and_conditions, image, sort_order, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING *`,
-            [data.uid, data.name, data.description || null, data.image || null, sortOrder, data.createdBy]
+            [data.uid, data.name, data.description || null, data.termsAndConditions || null, data.image || null, sortOrder, data.createdBy]
         );
         return result.rows[0];
     }
 
-    async update(uid: string, data: { name?: string; description?: string; image?: string; sortOrder?: number; isActive?: number; updatedBy: string }): Promise<IProductCategory | null> {
+    async update(uid: string, data: { name?: string; description?: string; termsAndConditions?: string | null; image?: string; sortOrder?: number; isActive?: number; updatedBy: string }): Promise<IProductCategory | null> {
         const fields: string[] = [];
         const values: any[] = [];
         let index = 1;
@@ -38,6 +38,10 @@ export class ProductCategoryRepository {
         if (data.description !== undefined) {
             fields.push(`description = $${index++}`);
             values.push(data.description);
+        }
+        if (data.termsAndConditions !== undefined) {
+            fields.push(`terms_and_conditions = $${index++}`);
+            values.push(data.termsAndConditions ? String(data.termsAndConditions).trim() : null);
         }
         if (data.image !== undefined) {
             fields.push(`image = $${index++}`);

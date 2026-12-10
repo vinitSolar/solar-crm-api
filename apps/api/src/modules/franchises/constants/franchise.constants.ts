@@ -37,6 +37,8 @@ export const FRANCHISE_MESSAGES = {
     GST_NUMBER_INVALID: "Invalid GST number format",
     PAN_NUMBER_REQUIRED: "PAN number is required",
     PAN_NUMBER_INVALID: "Invalid PAN number format",
+    CIN_NUMBER_REQUIRED: "CIN number is required",
+    CIN_NUMBER_INVALID: "Invalid 21-character CIN format",
 } as const;
 
 /**

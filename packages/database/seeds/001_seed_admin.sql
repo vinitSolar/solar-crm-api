@@ -19,7 +19,7 @@ BEGIN;
 INSERT INTO tenants (uid, code, name, type, email, timezone, is_active, is_deleted, created_by)
 VALUES (
     gen_random_uuid()::VARCHAR,
-    'HO',
+    'SS',
     'SunSelect Solar India',
     0,              -- Head Office
     'admin@sunselect.com',
@@ -36,7 +36,7 @@ ON CONFLICT (code) DO NOTHING;
 INSERT INTO roles (uid, tenant_uid, name, description, is_system, is_active, is_deleted, show_all_leads, show_all_surveys, created_by)
 VALUES (
     gen_random_uuid()::VARCHAR,
-    (SELECT uid FROM tenants WHERE code = 'HO'),
+    (SELECT uid FROM tenants WHERE code = 'SS'),
     'Master',
     'Super administrator role with full system access. This is a system-defined role and cannot be modified or deleted.',
     1,              -- System Role
@@ -57,7 +57,7 @@ ON CONFLICT (uid) DO NOTHING;
 INSERT INTO users (uid, tenant_uid, role_uid, first_name, last_name, email, password, is_active, is_deleted, created_by)
 VALUES (
     gen_random_uuid()::VARCHAR,
-    (SELECT uid FROM tenants WHERE code = 'HO'),
+    (SELECT uid FROM tenants WHERE code = 'SS'),
     (SELECT uid FROM roles WHERE tenant_uid = (SELECT uid FROM tenants WHERE code = 'HO') AND name = 'Master'),
     'Admin',
     'User',

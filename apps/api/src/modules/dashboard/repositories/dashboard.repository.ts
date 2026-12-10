@@ -139,10 +139,10 @@ export class DashboardRepository {
     return res.rows[0] ?? null;
   }
 
-  async getAnalytics(authTenantUid: string, filterTenantUid?: string | null): Promise<DashboardAnalyticsResponse> {
+  async getAnalytics(authTenantUid: string, _filterTenantUid?: string | null): Promise<DashboardAnalyticsResponse> {
     const currentTenant = await this.getTenantInfo(authTenantUid);
     const isHeadOffice = Number(currentTenant?.type ?? 1) === 0;
-    const effectiveTenantUid = isHeadOffice ? (filterTenantUid?.trim() || null) : authTenantUid;
+    const effectiveTenantUid = authTenantUid;
 
     const filterParams: any[] = effectiveTenantUid ? [effectiveTenantUid] : [];
     const tWhere = (alias: string) =>
@@ -372,73 +372,7 @@ export class DashboardRepository {
              FROM tenants`,
           )
         : Promise.resolve({ rows: [] }),
-      isHeadOffice
-        ? this.pool.query(
-            `SELECT
-              t.uid,
-              t.code,
-              t.name,
-              t.type,
-              t.is_active AS "isActive",
-              COALESCE(t.onboarding_status, 0) AS "onboardingStatus",
-              COALESCE(fb.city, '') AS city,
-              COALESCE(fb.state, '') AS state,
-              COALESCE(lc.cnt, 0)::int AS "leadsCount",
-              COALESCE(sc.cnt, 0)::int AS "surveysCount",
-              COALESCE(qc.cnt, 0)::int AS "quotationsCount",
-              COALESCE(pc.cnt, 0)::int AS "projectsCount",
-              COALESCE(pc.kw, 0)::float8 AS "totalKw",
-              COALESCE(pmc.collected, 0)::float8 AS "collectedRevenue",
-              GREATEST(COALESCE(qc.approved_val, 0) - COALESCE(pmc.collected, 0), 0)::float8 AS "pendingAmount",
-              COALESCE(stc.cnt, 0)::int AS "subsidiesCount",
-              COALESCE(uc.cnt, 0)::int AS "usersCount"
-             FROM tenants t
-             LEFT JOIN franchise_business_details fb ON fb.tenant_uid::text = t.uid::text AND fb.is_deleted = 0
-             LEFT JOIN (
-               SELECT tenant_uid::text AS tuid, COUNT(*)::int AS cnt
-               FROM leads WHERE is_deleted = 0 GROUP BY tenant_uid::text
-             ) lc ON lc.tuid = t.uid::text
-             LEFT JOIN (
-               SELECT tenant_uid::text AS tuid, COUNT(*)::int AS cnt
-               FROM site_surveys WHERE is_deleted = 0 GROUP BY tenant_uid::text
-             ) sc ON sc.tuid = t.uid::text
-             LEFT JOIN (
-               SELECT tenant_uid::text AS tuid, COUNT(*)::int AS cnt,
-                 COALESCE(SUM(COALESCE(net_customer_cost, grand_total, 0)) FILTER (WHERE status IN (2, 4)), 0)::float8 AS approved_val
-               FROM quotations WHERE is_deleted = 0 GROUP BY tenant_uid::text
-             ) qc ON qc.tuid = t.uid::text
-             LEFT JOIN (
-               SELECT p.tenant_uid::text AS tuid, COUNT(*)::int AS cnt,
-                 COALESCE(SUM(COALESCE(q.system_size, l.system_size, 0)), 0)::float8 AS kw
-               FROM projects p
-               LEFT JOIN quotations q ON p.quotation_uid::text = q.uid::text
-               LEFT JOIN leads l ON p.lead_uid::text = l.uid::text
-               WHERE p.is_deleted = 0 GROUP BY p.tenant_uid::text
-             ) pc ON pc.tuid = t.uid::text
-             LEFT JOIN (
-               SELECT pm.tenant_uid::text AS tuid,
-                 COALESCE(SUM(pm.amount) FILTER (WHERE COALESCE(pm.is_active, 1) = 1), 0)::float8 AS collected
-               FROM payments pm
-               JOIN leads l ON pm.lead_uid::text = l.uid::text AND l.is_deleted = 0
-               WHERE pm.is_deleted = 0 GROUP BY pm.tenant_uid::text
-             ) pmc ON pmc.tuid = t.uid::text
-             LEFT JOIN (
-               SELECT st.tenant_uid::text AS tuid, COUNT(*)::int AS cnt
-               FROM subsidy_trackers st
-               JOIN leads l ON st.lead_uid::text = l.uid::text AND l.is_deleted = 0
-               WHERE st.is_deleted = 0 GROUP BY st.tenant_uid::text
-             ) stc ON stc.tuid = t.uid::text
-             LEFT JOIN (
-               SELECT u.tenant_uid::text AS tuid, COUNT(*)::int AS cnt
-               FROM users u
-               LEFT JOIN roles r ON u.role_uid::text = r.uid::text
-               WHERE u.is_deleted = 0 AND COALESCE(r.name, '') != 'Master'
-               GROUP BY u.tenant_uid::text
-             ) uc ON uc.tuid = t.uid::text
-             WHERE t.is_deleted = 0
-             ORDER BY t.type ASC, "collectedRevenue" DESC, "leadsCount" DESC, t.name ASC`,
-          )
-        : Promise.resolve({ rows: [] }),
+      Promise.resolve({ rows: [] }),
     ]);
 
     const leadsRow = leadsAggRes.rows[0] ?? {};

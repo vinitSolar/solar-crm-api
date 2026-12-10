@@ -90,6 +90,7 @@ export interface ILead {
     followUpCount?: number | null;
     paymentCount?: number | null;
     notifyWithEmail?: number | null;
+    notifyWithWhatsapp?: number | null;
     isSurveyDone?: boolean | number | null;
     hasSurvey?: boolean | number | null;
     hasCompletedProject?: boolean | number | null;
@@ -170,6 +171,8 @@ export interface ICreateLead {
     category?: number;
     notifyWithEmail?: boolean | number;
     notify_with_email?: boolean | number;
+    notifyWithWhatsapp?: boolean | number;
+    notify_with_whatsapp?: boolean | number;
 }
 
 export interface IUpdateLead extends Partial<ICreateLead> {}
@@ -212,6 +215,7 @@ export interface ILeadSafe {
     followUpCount?: number | null;
     paymentCount?: number | null;
     notifyWithEmail?: number | null;
+    notifyWithWhatsapp?: number | null;
     isSurveyDone?: boolean | number | null;
     hasSurvey?: boolean | number | null;
     hasCompletedProject?: boolean;

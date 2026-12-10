@@ -13,6 +13,7 @@ const LEAD_COLUMNS = `
     category, COALESCE(is_quick_lead, 0) AS "isQuickLead",
     COALESCE(is_follow_up, 0) AS "isFollowUp",
     COALESCE(notify_with_email, 0) AS "notifyWithEmail",
+    COALESCE(notify_with_whatsapp, 0) AS "notifyWithWhatsapp",
     is_active AS "isActive", is_deleted AS "isDeleted", 
     created_at AS "createdAt", updated_at AS "updatedAt",
     created_by AS "createdBy", updated_by AS "updatedBy", deleted_by AS "deletedBy"
@@ -29,6 +30,7 @@ const LEAD_JOIN_COLUMNS = `
     COALESCE(l.is_quick_lead, 0) AS "isQuickLead",
     COALESCE(l.is_follow_up, 0) AS "isFollowUp",
     COALESCE(l.notify_with_email, 0) AS "notifyWithEmail",
+    COALESCE(l.notify_with_whatsapp, 0) AS "notifyWithWhatsapp",
     n.note AS "remarks",
     l.is_active AS "isActive", l.is_deleted AS "isDeleted", 
     l.created_at AS "createdAt", l.updated_at AS "updatedAt",
@@ -107,14 +109,15 @@ export class LeadRepository {
             INSERT INTO leads (
                 uid, tenant_uid, lead_number, first_name, last_name, mobile_number, alternate_number, email, 
                 address, landmark, locality, state, city, pin_code, monthly_bill_amount, consumer_account_number, system_size, follow_up_date, 
-                lead_source_uid, referred_by, status_uid, assigned_to, category, is_quick_lead, is_follow_up, notify_with_email, created_by
+                lead_source_uid, referred_by, status_uid, assigned_to, category, is_quick_lead, is_follow_up, notify_with_email, notify_with_whatsapp, created_by
             )
             VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28
             )
             RETURNING ${LEAD_COLUMNS}
         `;
         const notifyWithEmailVal = (data.notifyWithEmail === 1 || data.notifyWithEmail === true || (data as any).notify_with_email === 1 || (data as any).notify_with_email === true) ? 1 : 0;
+        const notifyWithWhatsappVal = (data.notifyWithWhatsapp === 1 || data.notifyWithWhatsapp === true || (data as any).notify_with_whatsapp === 1 || (data as any).notify_with_whatsapp === true) ? 1 : 0;
         const firstName = typeof data.firstName === "string" ? data.firstName.trim().toUpperCase() : data.firstName;
         const lastName = typeof data.lastName === "string" ? data.lastName.trim().toUpperCase() : (data.lastName ?? null);
         const consumerAccountNumber = data.consumerAccountNumber ? String(data.consumerAccountNumber).replace(/\D/g, "").trim() || null : null;
@@ -123,7 +126,7 @@ export class LeadRepository {
             data.alternateNumber ?? null, data.email ?? null, data.address ?? null, 
             data.landmark ?? null, data.locality ?? null, data.state ?? null, data.city ?? null, data.pinCode ?? null, data.monthlyBillAmount ?? null, 
             consumerAccountNumber, data.systemSize ?? null, data.followUpDate || null, data.leadSourceUid ?? null, data.referredBy ?? null, 
-            data.statusUid, data.assignedTo ?? null, data.category ?? 1, data.isQuickLead ? 1 : 0, data.isFollowUp ? 1 : 0, notifyWithEmailVal, createdBy
+            data.statusUid, data.assignedTo ?? null, data.category ?? 1, data.isQuickLead ? 1 : 0, data.isFollowUp ? 1 : 0, notifyWithEmailVal, notifyWithWhatsappVal, createdBy
         ];
 
         const result = client 
@@ -147,6 +150,44 @@ export class LeadRepository {
             ? await client.query(query) 
             : await this.pool.query(query);
         return result.rows.length > 0 ? result.rows[0].lead_number : null;
+    }
+
+    async getNextLeadNumber(tenantUid: string, client?: PoolClient): Promise<string> {
+        const exec = (sql: string, params: any[] = []) =>
+            client ? client.query(sql, params) : this.pool.query(sql, params);
+
+        const seqRes = await exec(
+            `UPDATE tenants
+             SET lead_seq = COALESCE(lead_seq, 0) + 1
+             WHERE uid = $1 AND is_deleted = 0
+             RETURNING code, lead_seq`,
+            [tenantUid]
+        );
+
+        const rawCode = String(seqRes.rows[0]?.code ?? "SS")
+            .trim()
+            .toUpperCase()
+            .replace(/[^A-Z0-9_-]/g, "");
+        const tenantCode = rawCode || "SS";
+        const prefix = `${tenantCode}L`;
+
+        if (seqRes.rows.length > 0) {
+            const nextSeq = String(seqRes.rows[0].lead_seq ?? "1");
+            const padded = nextSeq.length < 2 ? nextSeq.padStart(2, "0") : nextSeq;
+            return `${prefix}${padded}`;
+        }
+
+        const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const maxRes = await exec(
+            `SELECT COALESCE(MAX((SUBSTRING(lead_number FROM '([0-9]+)$'))::BIGINT), 0) AS max_seq
+             FROM leads
+             WHERE tenant_uid = $1
+               AND lead_number ~ $2`,
+            [tenantUid, `^${escapedPrefix}[0-9]+$`]
+        );
+        const nextSeq = (BigInt(maxRes.rows[0]?.max_seq ?? 0) + 1n).toString();
+        const padded = nextSeq.length < 2 ? nextSeq.padStart(2, "0") : nextSeq;
+        return `${prefix}${padded}`;
     }
 
     async getByUid(tenantUid: string, uid: string, client?: PoolClient): Promise<ILead | null> {
@@ -319,6 +360,12 @@ export class LeadRepository {
             const rawVal = data.notifyWithEmail !== undefined ? data.notifyWithEmail : (data as any).notify_with_email;
             const flag = (rawVal === 1 || rawVal === true || rawVal === "1" || rawVal === "true") ? 1 : 0;
             updates.push(`notify_with_email = $${index++}`);
+            values.push(flag);
+        }
+        if (data.notifyWithWhatsapp !== undefined || (data as any).notify_with_whatsapp !== undefined) {
+            const rawVal = data.notifyWithWhatsapp !== undefined ? data.notifyWithWhatsapp : (data as any).notify_with_whatsapp;
+            const flag = (rawVal === 1 || rawVal === true || rawVal === "1" || rawVal === "true") ? 1 : 0;
+            updates.push(`notify_with_whatsapp = $${index++}`);
             values.push(flag);
         }
 

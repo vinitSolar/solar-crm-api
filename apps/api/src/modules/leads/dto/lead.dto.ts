@@ -44,6 +44,7 @@ export function toLeadSafe(lead: ILead): ILeadSafe {
         followUpCount: lead.followUpCount !== null && lead.followUpCount !== undefined ? Number(lead.followUpCount) : 0,
         paymentCount: lead.paymentCount !== null && lead.paymentCount !== undefined ? Number(lead.paymentCount) : 0,
         notifyWithEmail: lead.notifyWithEmail !== undefined && lead.notifyWithEmail !== null ? Number(lead.notifyWithEmail) : (lead as any).notify_with_email !== undefined && (lead as any).notify_with_email !== null ? Number((lead as any).notify_with_email) : 0,
+        notifyWithWhatsapp: lead.notifyWithWhatsapp !== undefined && lead.notifyWithWhatsapp !== null ? Number(lead.notifyWithWhatsapp) : (lead as any).notify_with_whatsapp !== undefined && (lead as any).notify_with_whatsapp !== null ? Number((lead as any).notify_with_whatsapp) : 0,
         isSurveyDone: Boolean(lead.isSurveyDone),
         hasSurvey: Boolean(lead.hasSurvey),
         hasCompletedProject: Boolean(lead.hasCompletedProject),

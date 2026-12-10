@@ -159,7 +159,7 @@ export async function seed(pool: Pool) {
                  ON CONFLICT (code) DO NOTHING`,
                 [
                     tenantUid,
-                    "HO",
+                    "SS",
                     "SunSelect Solar India",
                     0,
                     "admin@sunselect.com",

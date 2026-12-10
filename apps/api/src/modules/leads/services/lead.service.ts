@@ -176,15 +176,6 @@ export class LeadService {
         }
 
         try {
-            const lastLeadNumber = await this.repository.getLastLeadNumber();
-            let nextLeadNumber = "SS00001";
-            
-            if (lastLeadNumber) {
-                const numStr = lastLeadNumber.replace("SS", "");
-                const nextNum = parseInt(numStr, 10) + 1;
-                nextLeadNumber = `SS${String(nextNum).padStart(5, "0")}`;
-            }
-
             const isFollowUp = Boolean(
                 data.isFollowUp === true ||
                 data.isFollowUp === 1 ||
@@ -206,17 +197,45 @@ export class LeadService {
                 (data as any).notify_with_email === "true"
             );
 
-            // Follow-up slot check is advisory; do not block lead creation
-            const createData = {
-                ...data,
-                statusUid: finalStatusUid,
-                leadNumber: nextLeadNumber,
-                isQuickLead: isQuickLead ? 1 : 0,
-                isFollowUp: isFollowUp ? 1 : 0,
-                followUpDate: isFollowUp ? (data.followUpDate || null) : null,
-                notifyWithEmail: notifyWithEmail ? 1 : 0,
-            };
-            const lead = await this.repository.create(tenantUid, createData, createdBy);
+            const notifyWithWhatsapp = Boolean(
+                data.notifyWithWhatsapp === 1 ||
+                data.notifyWithWhatsapp === true ||
+                (data as any).notifyWithWhatsapp === "1" ||
+                (data as any).notifyWithWhatsapp === "true" ||
+                (data as any).notify_with_whatsapp === 1 ||
+                (data as any).notify_with_whatsapp === true ||
+                (data as any).notify_with_whatsapp === "1" ||
+                (data as any).notify_with_whatsapp === "true"
+            );
+
+            let lead: ILead | null = null;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                const nextLeadNumber = await this.repository.getNextLeadNumber(tenantUid);
+                const createData = {
+                    ...data,
+                    statusUid: finalStatusUid,
+                    leadNumber: nextLeadNumber,
+                    isQuickLead: isQuickLead ? 1 : 0,
+                    isFollowUp: isFollowUp ? 1 : 0,
+                    followUpDate: isFollowUp ? (data.followUpDate || null) : null,
+                    notifyWithEmail: notifyWithEmail ? 1 : 0,
+                    notifyWithWhatsapp: notifyWithWhatsapp ? 1 : 0,
+                };
+                try {
+                    lead = await this.repository.create(tenantUid, createData, createdBy);
+                    break;
+                } catch (err: any) {
+                    const isLeadNumConflict =
+                        err?.code === "23505" &&
+                        String(err?.constraint ?? err?.message ?? "").includes("lead_number");
+                    if (!isLeadNumConflict || attempt === 2) {
+                        throw err;
+                    }
+                }
+            }
+            if (!lead) {
+                throw new CustomError("Failed to create lead", 500);
+            }
             
             const noteContent = (data as any).followUpReason || (data as any).reason || data.remarks;
             if (noteContent && String(noteContent).trim()) {
@@ -247,8 +266,8 @@ export class LeadService {
                 });
             }
 
-            // WhatsApp Notification to the created lead customer
-            if (!isDraft) {
+            // WhatsApp Notification only if notifyWithWhatsapp is true/1
+            if (notifyWithWhatsapp && !isDraft) {
                 this.sendLeadCreatedWhatsAppNotification(tenantUid, lead, createdBy).catch(err => {
                     logger.error("Failed to trigger lead creation WhatsApp notification:", err);
                 });
@@ -594,8 +613,8 @@ export class LeadService {
                 });
             }
 
-            // WhatsApp Notification to customer for lead update (if not a draft)
-            if (!updated.statusIsDraft) {
+            // WhatsApp Notification to customer for lead update (only if notifyWithWhatsapp is true/1 and not a draft)
+            if (Boolean(updated.notifyWithWhatsapp) && !updated.statusIsDraft) {
                 this.sendLeadUpdatedWhatsAppNotification(
                     tenantUid,
                     updated,
@@ -717,8 +736,8 @@ export class LeadService {
                 });
             }
 
-            // WhatsApp Notification to customer for status change (if not a draft)
-            if (!updated.statusIsDraft) {
+            // WhatsApp Notification to customer for status change (only if notifyWithWhatsapp is true/1 and not a draft)
+            if (Boolean(updated.notifyWithWhatsapp) && !updated.statusIsDraft) {
                 this.sendLeadUpdatedWhatsAppNotification(
                     tenantUid,
                     updated,

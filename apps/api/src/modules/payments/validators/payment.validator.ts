@@ -46,6 +46,8 @@ export const paginationSchema = z.object({
         search: z.string().optional(),
         status: z.enum(["active", "deleted", "all"]).optional(),
         leadUid: z.string().uuid("Invalid Lead UID format").optional(), // specific filter for lead
+        quotationUid: z.string().uuid("Invalid Quotation UID format").optional().or(z.literal("")),
+        projectUid: z.string().uuid("Invalid Project UID format").optional().or(z.literal("")),
     }),
 });
 

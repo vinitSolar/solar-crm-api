@@ -130,13 +130,30 @@ export class PaymentRepository {
                 , 0) AS "totalAmountDue"
             FROM payments p
             LEFT JOIN LATERAL (
-                SELECT COALESCE(NULLIF(grand_total, 0), net_customer_cost, 0) AS quotation_total
-                FROM quotations
-                WHERE lead_uid = p.lead_uid::TEXT AND tenant_uid = p.tenant_uid::TEXT AND is_deleted = 0
-                ORDER BY 
-                    (CASE WHEN status = 2 THEN 1 WHEN status = 4 THEN 2 WHEN is_active = 1 THEN 3 ELSE 4 END),
-                    created_at DESC
-                LIMIT 1
+                SELECT COALESCE(
+                    (
+                        SELECT COALESCE(NULLIF(q_proj.grand_total, 0), q_proj.net_customer_cost, 0)
+                        FROM projects pr
+                        JOIN quotations q_proj ON q_proj.uid::text = pr.quotation_uid::text AND q_proj.is_deleted = 0
+                        LEFT JOIN project_statuses ps ON pr.project_status_uid::text = ps.uid::text
+                        WHERE pr.lead_uid::text = p.lead_uid::text
+                          AND pr.tenant_uid::text = p.tenant_uid::text
+                          AND pr.is_deleted = 0
+                          AND LOWER(COALESCE(ps.name, '')) != 'cancelled'
+                        ORDER BY pr.created_at DESC
+                        LIMIT 1
+                    ),
+                    (
+                        SELECT COALESCE(NULLIF(q_fb.grand_total, 0), q_fb.net_customer_cost, 0)
+                        FROM quotations q_fb
+                        WHERE q_fb.lead_uid = p.lead_uid::TEXT AND q_fb.tenant_uid = p.tenant_uid::TEXT AND q_fb.is_deleted = 0
+                        ORDER BY
+                            (CASE WHEN q_fb.status = 4 THEN 1 WHEN q_fb.status = 2 THEN 2 WHEN q_fb.is_active = 1 THEN 3 ELSE 4 END),
+                            q_fb.created_at DESC
+                        LIMIT 1
+                    ),
+                    0
+                ) AS quotation_total
             ) q ON true
             LEFT JOIN payments p2
                 ON p2.lead_uid = p.lead_uid
@@ -155,11 +172,11 @@ export class PaymentRepository {
 
     async getPaginated(
         tenantUid: string,
-        queryFilters: IPaginationQuery & { leadUid?: string },
+        queryFilters: IPaginationQuery & { leadUid?: string; quotationUid?: string; projectUid?: string },
         client?: PoolClient
     ): Promise<{ data: IPayment[]; total: number }> {
         const dbClient = client || this.pool;
-        const { page = 1, limit = 10, search, status = "active", leadUid } = queryFilters;
+        const { page = 1, limit = 10, search, status = "active", leadUid, quotationUid, projectUid } = queryFilters;
         const offset = (page - 1) * limit;
 
         const countClauses: string[] = [];
@@ -209,6 +226,68 @@ export class PaymentRepository {
         const countResult = await dbClient.query(countQuery, values);
         const total = parseInt(countResult.rows[0].count, 10);
 
+        const dataValues: any[] = [...values];
+        const cleanQuotationUid = (quotationUid || "").trim();
+        const cleanProjectUid = (projectUid || "").trim();
+
+        let quotationLateralSql = `
+            LEFT JOIN LATERAL (
+                SELECT COALESCE(
+                    (
+                        SELECT COALESCE(NULLIF(q_proj.grand_total, 0), q_proj.net_customer_cost, 0)
+                        FROM projects pr
+                        JOIN quotations q_proj ON q_proj.uid::text = pr.quotation_uid::text AND q_proj.is_deleted = 0
+                        LEFT JOIN project_statuses ps ON pr.project_status_uid::text = ps.uid::text
+                        WHERE pr.lead_uid::text = p.lead_uid::text
+                          AND pr.tenant_uid::text = p.tenant_uid::text
+                          AND pr.is_deleted = 0
+                          AND LOWER(COALESCE(ps.name, '')) != 'cancelled'
+                        ORDER BY pr.created_at DESC
+                        LIMIT 1
+                    ),
+                    (
+                        SELECT COALESCE(NULLIF(q_fb.grand_total, 0), q_fb.net_customer_cost, 0)
+                        FROM quotations q_fb
+                        WHERE q_fb.lead_uid = p.lead_uid::TEXT AND q_fb.tenant_uid = p.tenant_uid::TEXT AND q_fb.is_deleted = 0
+                        ORDER BY
+                            (CASE WHEN q_fb.status = 4 THEN 1 WHEN q_fb.status = 2 THEN 2 WHEN q_fb.is_active = 1 THEN 3 ELSE 4 END),
+                            q_fb.created_at DESC
+                        LIMIT 1
+                    ),
+                    0
+                ) AS quotation_total
+            ) q ON true
+        `;
+
+        if (cleanQuotationUid) {
+            dataValues.push(cleanQuotationUid);
+            const qParamIdx = dataValues.length;
+            quotationLateralSql = `
+                LEFT JOIN LATERAL (
+                    SELECT COALESCE(NULLIF(grand_total, 0), net_customer_cost, 0) AS quotation_total
+                    FROM quotations
+                    WHERE uid::text = $${qParamIdx} AND tenant_uid::text = p.tenant_uid::text AND is_deleted = 0
+                    LIMIT 1
+                ) q ON true
+            `;
+        } else if (cleanProjectUid) {
+            dataValues.push(cleanProjectUid);
+            const prParamIdx = dataValues.length;
+            quotationLateralSql = `
+                LEFT JOIN LATERAL (
+                    SELECT COALESCE(NULLIF(q_proj.grand_total, 0), q_proj.net_customer_cost, 0) AS quotation_total
+                    FROM projects pr
+                    JOIN quotations q_proj ON q_proj.uid::text = pr.quotation_uid::text AND q_proj.is_deleted = 0
+                    WHERE pr.uid::text = $${prParamIdx} AND pr.tenant_uid::text = p.tenant_uid::text AND pr.is_deleted = 0
+                    LIMIT 1
+                ) q ON true
+            `;
+        }
+
+        const limitIdx = dataValues.length + 1;
+        const offsetIdx = dataValues.length + 2;
+        dataValues.push(limit, offset);
+
         const dataQuery = `
             SELECT
                 ${PAYMENT_COLUMNS_PREFIXED},
@@ -216,15 +295,7 @@ export class PaymentRepository {
                     SUM(p2.amount)
                 , 0) AS "totalAmountDue"
             FROM payments p
-            LEFT JOIN LATERAL (
-                SELECT COALESCE(NULLIF(grand_total, 0), net_customer_cost, 0) AS quotation_total
-                FROM quotations
-                WHERE lead_uid = p.lead_uid::TEXT AND tenant_uid = p.tenant_uid::TEXT AND is_deleted = 0
-                ORDER BY 
-                    (CASE WHEN status = 2 THEN 1 WHEN status = 4 THEN 2 WHEN is_active = 1 THEN 3 ELSE 4 END),
-                    created_at DESC
-                LIMIT 1
-            ) q ON true
+            ${quotationLateralSql}
             LEFT JOIN payments p2
                 ON p2.lead_uid = p.lead_uid
                 AND p2.tenant_uid = p.tenant_uid
@@ -236,11 +307,10 @@ export class PaymentRepository {
                      p.is_active, p.is_deleted, p.created_at, p.updated_at,
                      p.created_by, p.updated_by, p.deleted_by, q.quotation_total
             ORDER BY p.payment_date DESC, p.created_at DESC
-            LIMIT $${valueIndex} OFFSET $${valueIndex + 1}
+            LIMIT $${limitIdx} OFFSET $${offsetIdx}
         `;
-        
-        values.push(limit, offset);
-        const { rows } = await dbClient.query(dataQuery, values);
+
+        const { rows } = await dbClient.query(dataQuery, dataValues);
 
         return { data: rows as IPayment[], total };
     }

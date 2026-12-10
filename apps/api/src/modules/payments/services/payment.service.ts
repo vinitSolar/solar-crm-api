@@ -197,7 +197,7 @@ export class PaymentService {
 
     async getPaymentsPaginated(
         tenantUid: string,
-        query: IPaginationQuery & { leadUid?: string }
+        query: IPaginationQuery & { leadUid?: string; quotationUid?: string; projectUid?: string }
     ): Promise<IPaginatedResponse<IPaymentSafe>> {
         const { data, total } = await this.paymentRepository.getPaginated(tenantUid, query);
         const { page = 1, limit = 10 } = query;

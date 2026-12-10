@@ -253,6 +253,11 @@ export class QuotationService {
             throw new CustomError(QUOTATION_VALIDATION_MESSAGES.LEAD_NOT_FOUND, 400);
         }
 
+        const hasCompletedProject = await this.repository.hasWonOrCompletedProject(tenantUid, data.leadUid);
+        if (hasCompletedProject) {
+            throw new CustomError("Cannot create a new quotation because a project for this lead is already won/completed.", 400);
+        }
+
         // Determine system size from input first, fall back to lead if input does not have it, or throw if neither has it
         const systemSize = data.systemSize ?? lead.systemSize ?? 0;
         if (systemSize <= 0) {

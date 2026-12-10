@@ -10,6 +10,21 @@ export const createPaymentSchema = z.object({
         paymentDate: z.string({ message: "Payment date is required" }), // Accept ISO string
         imageProof: z.string().optional().or(z.literal("")),
         notes: z.string().optional(),
+    }).superRefine((val, ctx) => {
+        const ref = String(val.transactionReference ?? "").trim();
+        if (val.paymentMethod === 3 && !ref) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["transactionReference"],
+                message: "Cheque number is required",
+            });
+        } else if ((val.paymentMethod === 1 || val.paymentMethod === 4) && !ref) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["transactionReference"],
+                message: "Transaction number is required",
+            });
+        }
     }),
 });
 
@@ -24,7 +39,21 @@ export const updatePaymentSchema = z.object({
         paymentDate: z.string().optional(),
         imageProof: z.string().optional().or(z.literal("")),
         notes: z.string().optional(),
-    }).strict(),
+    }).strict().superRefine((val, ctx) => {
+        if (val.paymentMethod === 3 && val.transactionReference !== undefined && !val.transactionReference.trim()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["transactionReference"],
+                message: "Cheque number is required",
+            });
+        } else if ((val.paymentMethod === 1 || val.paymentMethod === 4) && val.transactionReference !== undefined && !val.transactionReference.trim()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["transactionReference"],
+                message: "Transaction number is required",
+            });
+        }
+    }),
 });
 
 export const getByUidSchema = z.object({

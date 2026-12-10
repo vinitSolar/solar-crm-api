@@ -92,6 +92,7 @@ export interface ILead {
     notifyWithEmail?: number | null;
     isSurveyDone?: boolean | number | null;
     hasSurvey?: boolean | number | null;
+    hasCompletedProject?: boolean | number | null;
 }
 
 export interface ILeadFilter {
@@ -213,6 +214,7 @@ export interface ILeadSafe {
     notifyWithEmail?: number | null;
     isSurveyDone?: boolean | number | null;
     hasSurvey?: boolean | number | null;
+    hasCompletedProject?: boolean;
 }
 
 export interface ILeadSourceSafe {

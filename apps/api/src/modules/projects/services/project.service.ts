@@ -121,7 +121,14 @@ export class ProjectService {
         const firstName = lead.firstName ? lead.firstName.trim() : "Customer";
         const lastName = lead.lastName ? ` ${lead.lastName.trim()}` : "";
         const fullName = `${firstName}${lastName}`;
-        const systemSize = lead.systemSize || "0";
+        const quotationSystemSize = Number(quotation.systemSize);
+        const leadSystemSize = Number(lead.systemSize);
+        const systemSize =
+            Number.isFinite(quotationSystemSize) && quotationSystemSize > 0
+                ? quotationSystemSize
+                : Number.isFinite(leadSystemSize) && leadSystemSize > 0
+                  ? leadSystemSize
+                  : lead.systemSize || "0";
         const projectName = `${fullName} - ${systemSize}kW - ${projectNumber}`;
 
         // 6. Insert Project with guaranteed assigned manager (fallback to lead's assignedTo or creator)

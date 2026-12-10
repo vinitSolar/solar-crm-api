@@ -877,4 +877,22 @@ export class QuotationRepository {
             deletedBy: row.deleted_by
         };
     }
+
+    async hasWonOrCompletedProject(tenantUid: string, leadUid: string): Promise<boolean> {
+        const query = `
+            SELECT 1
+            FROM projects p
+            LEFT JOIN project_statuses ps ON p.project_status_uid = ps.uid
+            WHERE p.tenant_uid::varchar = $1
+              AND p.lead_uid::varchar = $2
+              AND p.is_deleted = 0
+              AND (
+                  (COALESCE(ps.is_closed, 0) = 1 AND LOWER(TRIM(COALESCE(ps.name, ''))) <> 'cancelled')
+                  OR LOWER(TRIM(COALESCE(ps.name, ''))) IN ('completed', 'won', 'commissioned')
+              )
+            LIMIT 1
+        `;
+        const result = await this.pool.query(query, [tenantUid, leadUid]);
+        return result.rows.length > 0;
+    }
 }

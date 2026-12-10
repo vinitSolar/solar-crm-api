@@ -46,6 +46,7 @@ export function toLeadSafe(lead: ILead): ILeadSafe {
         notifyWithEmail: lead.notifyWithEmail !== undefined && lead.notifyWithEmail !== null ? Number(lead.notifyWithEmail) : (lead as any).notify_with_email !== undefined && (lead as any).notify_with_email !== null ? Number((lead as any).notify_with_email) : 0,
         isSurveyDone: Boolean(lead.isSurveyDone),
         hasSurvey: Boolean(lead.hasSurvey),
+        hasCompletedProject: Boolean(lead.hasCompletedProject),
         leadSource: lead.leadSourceUid ? {
             uid: lead.leadSourceUid,
             name: lead.sourceName || "",

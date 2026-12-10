@@ -72,7 +72,21 @@ const LEAD_RELATIONS_COLUMNS = `
         SELECT COUNT(*)::int
         FROM payments pm
         WHERE pm.lead_uid::varchar = l.uid AND pm.is_deleted = 0
-    ) AS "paymentCount"
+    ) AS "paymentCount",
+    (
+        SELECT EXISTS(
+            SELECT 1
+            FROM projects p
+            LEFT JOIN project_statuses ps ON p.project_status_uid = ps.uid
+            WHERE p.lead_uid::varchar = l.uid::varchar
+              AND p.tenant_uid::varchar = l.tenant_uid::varchar
+              AND p.is_deleted = 0
+              AND (
+                  (COALESCE(ps.is_closed, 0) = 1 AND LOWER(TRIM(COALESCE(ps.name, ''))) <> 'cancelled')
+                  OR LOWER(TRIM(COALESCE(ps.name, ''))) IN ('completed', 'won', 'commissioned')
+              )
+        )
+    ) AS "hasCompletedProject"
 `;
 
 export class LeadRepository {

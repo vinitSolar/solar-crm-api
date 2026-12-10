@@ -812,7 +812,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
       panelsByCategory.get(catKey)!.push(p);
     });
 
-    bomPanelHtml = Array.from(panelsByCategory.entries()).map(([_, panelItems]) => {
+    bomPanelHtml = Array.from(panelsByCategory.entries()).map(([catName, panelItems]) => {
       const rawCatImg = panelItems.find(p => p.categoryImage)?.categoryImage || null;
       const catImg = resolveImageToBase64Sync(rawCatImg);
       const fallbackSvg = `<svg viewBox="0 0 32 32" width="32" height="32" fill="none">
@@ -897,7 +897,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             ${renderCategoryTermsHtml(panelItems)}
           </div>
         </div>
-        <span class="bom-card-tag">Panel</span>
+        <span class="bom-card-tag">${escapeBomHtml(catName)}</span>
       </div>
       `;
     }).join('');
@@ -915,7 +915,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
       invertersByCategory.get(catKey)!.push(inv);
     });
 
-    bomInverterHtml = Array.from(invertersByCategory.entries()).map(([_, inverterItems]) => {
+    bomInverterHtml = Array.from(invertersByCategory.entries()).map(([catName, inverterItems]) => {
       const rawCatImg = inverterItems.find(inv => inv.categoryImage)?.categoryImage || null;
       const catImg = resolveImageToBase64Sync(rawCatImg);
       const fallbackSvg = `<svg viewBox="0 0 32 32" width="32" height="32" fill="none">
@@ -995,7 +995,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             ${renderCategoryTermsHtml(inverterItems)}
           </div>
         </div>
-        <span class="bom-card-tag">Inverter</span>
+        <span class="bom-card-tag">${escapeBomHtml(catName)}</span>
       </div>
       `;
     }).join('');
@@ -1013,7 +1013,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
       cablesByCategory.get(catKey)!.push(c);
     });
 
-    bomCablesHtml = Array.from(cablesByCategory.entries()).map(([_, cableItems]) => {
+    bomCablesHtml = Array.from(cablesByCategory.entries()).map(([catName, cableItems]) => {
       const allCards = cableItems;
       const firstRowCards = allCards.slice(0, 4);
       const restCards = allCards.slice(4);
@@ -1058,7 +1058,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             ${renderCategoryTermsHtml(cableItems)}
           </div>
         </div>
-        <span class="bom-card-tag">Cables</span>
+        <span class="bom-card-tag">${escapeBomHtml(catName)}</span>
       </div>
       `;
     }).join('');
@@ -1076,7 +1076,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
       structureByCategory.get(catKey)!.push(s);
     });
 
-    bomStructureHtml = Array.from(structureByCategory.entries()).map(([_, structItems]) => {
+    bomStructureHtml = Array.from(structureByCategory.entries()).map(([catName, structItems]) => {
       const rowsHtml = structItems.map(item => `
         <div class="bom-struct-grid-row">
           <div>
@@ -1114,7 +1114,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             ${renderCategoryTermsHtml(structItems)}
           </div>
         </div>
-        <span class="bom-card-tag">Structure</span>
+        <span class="bom-card-tag">${escapeBomHtml(catName)}</span>
       </div>
       `;
     }).join('');
@@ -1138,7 +1138,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
         accessoriesByCategory.get(catKey)!.push(a);
       });
 
-      nonDbCardHtml = Array.from(accessoriesByCategory.entries()).map(([_, accItems]) => {
+      nonDbCardHtml = Array.from(accessoriesByCategory.entries()).map(([catName, accItems]) => {
         const rowsHtml = accItems.map(item => `
           <div class="bom-struct-grid-row">
             <div>
@@ -1177,7 +1177,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
               ${renderCategoryTermsHtml(accItems)}
             </div>
           </div>
-          <span class="bom-card-tag">Accessories</span>
+          <span class="bom-card-tag">${escapeBomHtml(catName)}</span>
         </div>
         `;
       }).join('');
@@ -1241,7 +1241,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           ${renderCategoryTermsHtml(dbItems)}
         </div>
       </div>
-      <span class="bom-card-tag">Balance of System</span>
+      <span class="bom-card-tag">${escapeBomHtml(dbItems.find(d => d.categoryName)?.categoryName || 'Balance of System')}</span>
     </div>
     `;
 
@@ -1287,7 +1287,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             ${renderCategoryTermsHtml(catItems)}
           </div>
         </div>
-        <span class="bom-card-tag">${catName}</span>
+        <span class="bom-card-tag">${escapeBomHtml(catName)}</span>
       </div>
     `;
   }
@@ -2608,6 +2608,8 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
 
   .bom-card-terms{
     margin-top:6px;
+    padding-top:4px;
+    border-top:1px dashed #e2e8f0;
     font-size:8px;
     font-style:italic;
     font-weight:400;

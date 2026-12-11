@@ -1391,6 +1391,11 @@ export class QuotationService {
                 return;
             }
 
+            if (!lead.notifyWithEmail) {
+                logger.info(`Skipping quotation notification: notifyWithEmail is disabled for Lead UID: ${quotation.leadUid}`);
+                return;
+            }
+
             if (!lead.email || !lead.email.trim()) {
                 logger.warn(`Skipping quotation notification: Customer email is empty for Lead UID: ${quotation.leadUid}`);
                 return;

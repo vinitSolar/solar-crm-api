@@ -91,7 +91,7 @@ export class PaymentService {
         });
 
         // 4. Notification logic
-        if (lead.email) {
+        if (lead.email && Boolean(lead.notifyWithEmail)) {
             try {
                 await notificationService.send({
                     tenantUid,

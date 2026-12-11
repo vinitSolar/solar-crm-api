@@ -682,9 +682,13 @@ export class QuotationRepository {
         pinCode: string | null;
         systemSize: number | null;
         category?: number | null;
+        notifyWithEmail: number;
+        notifyWithWhatsapp: number;
     } | null> {
         const query = `
-            SELECT uid, lead_number, first_name, last_name, mobile_number, email, address, city, state, pin_code, system_size, category
+            SELECT uid, lead_number, first_name, last_name, mobile_number, email, address, city, state, pin_code, system_size, category,
+                   COALESCE(notify_with_email, 0) AS notify_with_email,
+                   COALESCE(notify_with_whatsapp, 0) AS notify_with_whatsapp
             FROM leads
             WHERE tenant_uid = $1 AND uid = $2 AND is_deleted = 0
             LIMIT 1
@@ -704,7 +708,9 @@ export class QuotationRepository {
             state: row.state,
             pinCode: row.pin_code,
             systemSize: row.system_size ? Number(row.system_size) : null,
-            category: row.category !== null && row.category !== undefined ? Number(row.category) : 1
+            category: row.category !== null && row.category !== undefined ? Number(row.category) : 1,
+            notifyWithEmail: Number(row.notify_with_email ?? 0),
+            notifyWithWhatsapp: Number(row.notify_with_whatsapp ?? 0)
         };
     }
 

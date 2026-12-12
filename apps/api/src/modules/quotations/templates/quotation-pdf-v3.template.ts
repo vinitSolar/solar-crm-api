@@ -1238,6 +1238,18 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
               <div class="bom-db-v">${miscVal}</div>
             </div>
           </div>
+          ${nonDbItems.length > 0 ? `<div class="bom-struct-list" style="margin-top:6px;">${nonDbItems.map(item => `
+            <div class="bom-struct-grid-row">
+              <div>
+                <div class="bom-struct-lbl">Product:</div>
+                <div class="bom-struct-v">${item.productName || '-'}</div>
+              </div>
+              <div>
+                <div class="bom-struct-lbl">Make:</div>
+                <div class="bom-struct-v">${item.brandName || 'As per Industry standards'}</div>
+              </div>
+            </div>
+          `).join('')}</div>` : ''}
           ${renderCategoryTermsHtml(dbItems)}
         </div>
       </div>
@@ -1245,7 +1257,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     </div>
     `;
 
-    bomAccessoriesHtml = nonDbCardHtml + dbCardHtml;
+    bomAccessoriesHtml = dbCardHtml;
   }
 
   // ── Other Categories (Batteries, Custom Equipment) ──
@@ -1523,7 +1535,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   html, body{
     margin:0;
     padding:0;
-    background:#ffffff;
+    background:transparent;
     font-family:var(--font);
     color:var(--text);
     -webkit-font-smoothing:antialiased;
@@ -1550,7 +1562,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     overflow:hidden;
     display:flex;
     flex-direction:column;
-    background:#ffffff;
+    background:transparent;
     -webkit-print-color-adjust:exact;
     print-color-adjust:exact;
   }
@@ -1806,7 +1818,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     display:flex;
     flex-direction:column;
     overflow:hidden;
-    background:#ffffff;
+    background:transparent;
   }
 
   /* Watermark icon on bottom-right of welcome page */
@@ -2002,7 +2014,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     border-collapse:collapse;
     margin-top:10px;
     margin-bottom:6px;
-    background:#ffffff;
+    background:transparent;
   }
 
   table.proposal-table thead th{
@@ -2377,7 +2389,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     border:1px solid #d4d4d8;
     border-radius:8px;
     position:relative;
-    background:#ffffff;
+    background:transparent;
     box-sizing:border-box;
     margin-bottom:0;
     padding:8px 14px 10px 14px;
@@ -2387,7 +2399,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     position:absolute;
     bottom:-6px;
     left:20px;
-    background:#ffffff;
+    background:transparent;
     padding:0 7px;
     font-weight:700;
     font-size:10px;
@@ -3068,7 +3080,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
 
   .savings-chart-wrapper{
     margin-top:14px;
-    background:#ffffff;
+    background:transparent;
     border-radius:4px;
     padding:0;
   }
@@ -3394,7 +3406,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
 
   .page-no{
     font-family:var(--font-heading);
-    background:#ffffff;
+    background:transparent;
     color:#070a0f;
     font-weight:800;
     font-size:13px;

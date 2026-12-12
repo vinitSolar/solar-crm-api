@@ -8,17 +8,17 @@ export class MenuRepository {
     constructor(pool: Pool) {
         this.pool = pool;
     }
-    async create(data: { uid: string; name: string; code: string; route?: string; icon?: string; parentUid?: string; sortOrder?: number }): Promise<IMenu> {
+    async create(data: { uid: string; name: string; code: string; route?: string; icon?: string; parentUid?: string; sortOrder?: number; web?: number; mobile?: number }): Promise<IMenu> {
         const result = await this.pool.query(
-            `INSERT INTO menus (uid, name, code, route, icon, parent_uid, sort_order)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
+            `INSERT INTO menus (uid, name, code, route, icon, parent_uid, sort_order, web, mobile)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
              RETURNING *`,
-            [data.uid, data.name, data.code, data.route || null, data.icon || null, data.parentUid || null, data.sortOrder || null]
+            [data.uid, data.name, data.code, data.route || null, data.icon || null, data.parentUid || null, data.sortOrder || null, data.web ?? 0, data.mobile ?? 0]
         );
         return result.rows[0];
     }
 
-    async update(uid: string, data: { name?: string; code?: string; route?: string; icon?: string; parentUid?: string | null; sortOrder?: number | null; isActive?: number }): Promise<IMenu | null> {
+    async update(uid: string, data: { name?: string; code?: string; route?: string; icon?: string; parentUid?: string | null; sortOrder?: number | null; isActive?: number; web?: number; mobile?: number }): Promise<IMenu | null> {
         const fields: string[] = [];
         const values: any[] = [];
         let index = 1;
@@ -50,6 +50,14 @@ export class MenuRepository {
         if (data.isActive !== undefined) {
             fields.push(`is_active = $${index++}`);
             values.push(data.isActive);
+        }
+        if (data.web !== undefined) {
+            fields.push(`web = $${index++}`);
+            values.push(data.web);
+        }
+        if (data.mobile !== undefined) {
+            fields.push(`mobile = $${index++}`);
+            values.push(data.mobile);
         }
 
         if (fields.length === 0) {

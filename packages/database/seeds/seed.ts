@@ -61,12 +61,24 @@ export async function seed(pool: Pool) {
             DELETE FROM menus WHERE code IN ('PROJECTS', 'SUBSIDIES_TRACKER', 'PACKAGES', 'INSTALLATION_MILESTONES');
         `);
 
+        const webVisibleCodes = new Set([
+            "DASHBOARD", "LEADS", "FOLLOW_UPS", "SURVEYS", "PROJECTS", "PAYMENTS", "SUBSIDY_TRACKER", "FRANCHISES",
+            "USERS", "ROLES", "LEAD_SOURCES", "LEAD_STATUSES", "PROJECT_STATUSES", "INSTALLATION_MILESTONES",
+            "PRODUCTS", "SUBSIDIES", "QUOTATION_MASTERS", "DOCUMENT_TYPES", "BANK_DETAILS",
+        ]);
+        const mobileVisibleCodes = new Set([
+            "LEADS", "FOLLOW_UPS", "SURVEYS", "QUOTATIONS", "PROJECTS", "FRANCHISES",
+            "USERS", "ROLES", "LEAD_SOURCES", "LEAD_STATUSES", "PROJECT_STATUSES", "INSTALLATION_MILESTONES",
+            "PRODUCTS", "SUBSIDIES", "PACKAGES", "QUOTATION_MASTERS", "DOCUMENT_TYPES", "BANK_DETAILS",
+        ]);
+
         for (const menu of defaultMenus) {
+            const codeUpper = menu.code.toUpperCase();
             await client.query(
-                `INSERT INTO menus (uid, name, code, route, icon, sort_order, is_active)
-                 VALUES ($1, $2, $3, $4, $5, $6, 1)
+                `INSERT INTO menus (uid, name, code, route, icon, sort_order, is_active, web, mobile)
+                 VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8)
                  ON CONFLICT (code) DO NOTHING`,
-                [uuidv4(), menu.name, menu.code, menu.route, menu.icon, menu.sortOrder]
+                [uuidv4(), menu.name, menu.code, menu.route, menu.icon, menu.sortOrder, webVisibleCodes.has(codeUpper) ? 1 : 0, mobileVisibleCodes.has(codeUpper) ? 1 : 0]
             );
         }
         await client.query("COMMIT");

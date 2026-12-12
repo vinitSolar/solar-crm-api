@@ -8,6 +8,8 @@ export interface IMenu {
     icon: string | null;
     sort_order: number | null;
     is_active: number;
+    web: number;
+    mobile: number;
     deleted_at: Date | null;
     created_at: Date;
     updated_at: Date;
@@ -22,6 +24,8 @@ export type SafeMenu = {
     icon: string | null;
     sortOrder: number | null;
     isActive: number;
+    web: number;
+    mobile: number;
     isDeleted: number;
     createdAt: Date;
     updatedAt: Date;
@@ -37,6 +41,8 @@ export const toSafeMenu = (menu: IMenu): SafeMenu => {
         icon: menu.icon,
         sortOrder: menu.sort_order,
         isActive: menu.is_active,
+        web: menu.web ?? 0,
+        mobile: menu.mobile ?? 0,
         isDeleted: menu.deleted_at ? 1 : 0,
         createdAt: menu.created_at,
         updatedAt: menu.updated_at,

@@ -5,6 +5,8 @@ export interface ICreateMenuRequest {
     icon?: string;
     parentUid?: string;
     sortOrder?: number;
+    web?: number;
+    mobile?: number;
 }
 
 export interface IUpdateMenuRequest {
@@ -15,6 +17,8 @@ export interface IUpdateMenuRequest {
     parentUid?: string;
     sortOrder?: number;
     isActive?: number;
+    web?: number;
+    mobile?: number;
 }
 
 export interface IMenuPaginationQuery {

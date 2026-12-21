@@ -48,6 +48,7 @@ export function toLeadSafe(lead: ILead): ILeadSafe {
         isSurveyDone: Boolean(lead.isSurveyDone),
         hasSurvey: Boolean(lead.hasSurvey),
         hasCompletedProject: Boolean(lead.hasCompletedProject),
+        statusHistory: Array.isArray(lead.statusHistory) ? lead.statusHistory : [],
         leadSource: lead.leadSourceUid ? {
             uid: lead.leadSourceUid,
             name: lead.sourceName || "",

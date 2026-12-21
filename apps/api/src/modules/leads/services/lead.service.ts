@@ -653,6 +653,20 @@ export class LeadService {
         }
     }
 
+    async bulkAssignLeads(
+        tenantUid: string,
+        leadUids: string[],
+        assignedTo: string,
+        updatedBy: string
+    ): Promise<{ updatedCount: number; assignedTo: string }> {
+        const assignee = await this.userRepository.getUserByUid(assignedTo, tenantUid);
+        if (!assignee) {
+            throw new CustomError("Selected assignee not found", 404);
+        }
+        const updatedCount = await this.repository.bulkAssign(tenantUid, leadUids, assignedTo, updatedBy);
+        return { updatedCount, assignedTo };
+    }
+
     async changeLeadStatus(tenantUid: string, uid: string, statusUid: string, updatedBy: string): Promise<ILeadSafe> {
         const existing = await this.repository.getByUidWithDeleted(tenantUid, uid);
         if (!existing) {
@@ -817,9 +831,39 @@ export class LeadService {
         if (existing) {
             const currentStatusName = String(existing.statusName || "").trim().toLowerCase();
             if (currentStatusName === "archive" || currentStatusName === "archived") {
-                const defaultStatus = await this.statusRepository.getDefault(tenantUid);
-                if (defaultStatus) {
-                    restoredStatusUid = defaultStatus.uid;
+                const allStatuses = await this.statusRepository.getAll(tenantUid, "active");
+                const activeStatusMap = new Map(allStatuses.map((s) => [s.uid, s]));
+                const isArchive = (name?: string | null) => {
+                    const normalized = String(name || "").trim().toLowerCase();
+                    return normalized === "archive" || normalized === "archived";
+                };
+
+                const history = Array.isArray(existing.statusHistory) ? existing.statusHistory : [];
+                for (let i = history.length - 1; i >= 0; i--) {
+                    const entry = history[i];
+                    const candidateUid = entry?.toStatusUid;
+                    if (candidateUid) {
+                        const candidateStatus = activeStatusMap.get(candidateUid);
+                        if (candidateStatus && !isArchive(candidateStatus.name)) {
+                            restoredStatusUid = candidateUid;
+                            break;
+                        }
+                    }
+                    const fromUid = entry?.fromStatusUid;
+                    if (fromUid) {
+                        const fromStatus = activeStatusMap.get(fromUid);
+                        if (fromStatus && !isArchive(fromStatus.name)) {
+                            restoredStatusUid = fromUid;
+                            break;
+                        }
+                    }
+                }
+
+                if (!restoredStatusUid) {
+                    const defaultStatus = await this.statusRepository.getDefault(tenantUid);
+                    if (defaultStatus) {
+                        restoredStatusUid = defaultStatus.uid;
+                    }
                 }
             }
         }

@@ -149,7 +149,7 @@ export class NoteRepository {
         const executor = client || this.pool;
         const query = `
             UPDATE notes
-            SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP, deleted_by = $1, updated_at = CURRENT_TIMESTAMP
+            SET is_deleted = 1, deleted_by = $1, updated_at = CURRENT_TIMESTAMP
             WHERE uid = $2 AND tenant_uid = $3 AND is_deleted = 0
         `;
         const result = await executor.query(query, [deletedBy || null, uid, tenantUid]);

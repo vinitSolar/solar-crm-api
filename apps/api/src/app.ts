@@ -72,6 +72,8 @@ app.use(
         setHeaders: (res) => {
             res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
             res.setHeader("Access-Control-Allow-Origin", "*");
+            res.removeHeader("X-Frame-Options");
+            res.setHeader("Content-Security-Policy", "frame-ancestors *");
         },
     })
 );

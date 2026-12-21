@@ -15,6 +15,7 @@ const LEAD_COLUMNS = `
     COALESCE(notify_with_email, 0) AS "notifyWithEmail",
     COALESCE(notify_with_whatsapp, 0) AS "notifyWithWhatsapp",
     is_active AS "isActive", is_deleted AS "isDeleted", 
+    COALESCE(status_history, '[]'::jsonb) AS "statusHistory",
     created_at AS "createdAt", updated_at AS "updatedAt",
     created_by AS "createdBy", updated_by AS "updatedBy", deleted_by AS "deletedBy"
 `;
@@ -33,6 +34,7 @@ const LEAD_JOIN_COLUMNS = `
     COALESCE(l.notify_with_whatsapp, 0) AS "notifyWithWhatsapp",
     n.note AS "remarks",
     l.is_active AS "isActive", l.is_deleted AS "isDeleted", 
+    COALESCE(l.status_history, '[]'::jsonb) AS "statusHistory",
     l.created_at AS "createdAt", l.updated_at AS "updatedAt",
     l.created_by AS "createdBy", l.updated_by AS "updatedBy", l.deleted_by AS "deletedBy"
 `;
@@ -1019,6 +1021,24 @@ export class LeadRepository {
         const total = filters.statusUid ? (statusCounts[filters.statusUid] ?? 0) : allCount;
 
         return { rows, hasMore, total, allCount, statusCounts };
+    }
+
+    async bulkAssign(
+        tenantUid: string,
+        leadUids: string[],
+        assignedTo: string,
+        updatedBy: string
+    ): Promise<number> {
+        const result = await this.pool.query(
+            `UPDATE leads
+             SET assigned_to = $1,
+                 updated_by = $2,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_uid = $3
+               AND uid = ANY($4::uuid[])`,
+            [assignedTo, updatedBy, tenantUid, leadUids]
+        );
+        return result.rowCount ?? 0;
     }
 
     async getForExport(

@@ -393,6 +393,13 @@ function createProjectRouter(): Router {
         controller.deleteProject,
     );
 
+    router.delete(
+        "/:uid/permanent",
+        requirePermission("projects", "can_delete"),
+        validateProjectRequest(getByUidSchema),
+        controller.permanentDeleteProject,
+    );
+
     /**
      * @swagger
      * /projects/{uid}/restore:

@@ -398,7 +398,7 @@ function generateMonthlyChartSvg(months: string[], monthlyValues: number[]): str
     const centerX = x + barW / 2;
 
     return `
-      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" fill="#000000" rx="1.5" />
+      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" fill="#1D4ED8" rx="1.5" />
       <text x="${centerX.toFixed(1)}" y="${(y - 7).toFixed(1)}" fill="#E31E24" font-size="11.5" font-weight="700" text-anchor="middle" font-family="'Gilroy', 'Arial MT', sans-serif">${val}</text>
       <text x="${centerX.toFixed(1)}" y="${(padTop + plotH + 20).toFixed(1)}" fill="#222222" font-size="11" font-weight="600" text-anchor="middle" font-family="'Arial MT', 'Myriad Pro', sans-serif">${months[i]}</text>
     `;
@@ -499,13 +499,17 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
 
   const preparedByName = (preparedBy?.name || quotation.createdByName || franchise.name || 'Sunselect Solar').trim();
   const rawPreparedPhone = (preparedBy?.phone || franchise.mobile || '').trim();
-  const preparedByPhone = formatPhoneNumber(rawPreparedPhone) || (franchise.mobile ? formatPhoneNumber(franchise.mobile) : '+91 98765 43210');
+  const preparedByPhone = formatPhoneNumber(rawPreparedPhone) || (franchise.mobile ? formatPhoneNumber(franchise.mobile) : '+918175881888');
 
-  const bankName = bankDetails?.bankName || 'HDFC Bank';
-  const accountHolderName = bankDetails?.accountHolderName || (bankDetails as any)?.accountName || franchise.name || 'SunSelect Solar Private Limited';
-  const accountNumber = bankDetails?.accountNumber || '0876543210123';
-  const ifscCode = bankDetails?.ifscCode || 'HDFC0001234';
-  const branchName = bankDetails?.branchName || franchise.city || 'Navi Mumbai';
+  const hasBankDetails = Boolean(
+    bankDetails &&
+    (bankDetails.bankName || bankDetails.accountNumber || bankDetails.ifscCode || bankDetails.accountHolderName || (bankDetails as any).accountName || bankDetails.branchName || bankDetails.upiId)
+  );
+  const bankName = bankDetails?.bankName || '-';
+  const accountHolderName = bankDetails?.accountHolderName || (bankDetails as any)?.accountName || '-';
+  const accountNumber = bankDetails?.accountNumber || '-';
+  const ifscCode = bankDetails?.ifscCode || '-';
+  const branchName = bankDetails?.branchName || '-';
   const upiId = bankDetails?.upiId || null;
   const rawBankQr = (bankDetails as any)?.qrCodeStorageKey || bankDetails?.qrCode || null;
   const bankQrCodeBase64 = rawBankQr ? resolveImageToBase64Sync(rawBankQr) : null;
@@ -1395,7 +1399,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     franchise.city,
     franchise.state ? `${franchise.state}${franchise.pinCode ? ` - ${franchise.pinCode}` : ''}` : franchise.pinCode
   ].filter(Boolean);
-  const franchiseAddressStr = franchiseAddressParts.join(', ') || 'Corporate Office, Navi Mumbai, Maharashtra';
+  const franchiseAddressStr = franchiseAddressParts.join(', ') || 'Notus IT Park, Sarabhai campus, 8th Floor, C Square, Besides, Alembic Rd, Vadodara, Gujarat 390023';
 
   let packageDisplay = 'Residential';
   if (quotation.packageName) {
@@ -1845,7 +1849,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     display:flex;
     flex-direction:column;
     align-items:center;
-    margin-bottom:28mm;
+    margin-bottom:10mm;
   }
 
   .welcome-title-wrap{
@@ -3577,7 +3581,6 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             <div class="welcome-title-wrap">
               <h1 class="welcome-title">WELCOME</h1>
             </div>
-            <div class="welcome-line-dark"></div>
           </div>
 
           <div class="welcome-text">
@@ -3622,7 +3625,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
           <polyline points="22,6 12,13 2,6"></polyline>
         </svg>
-        <span>${franchise.email || 'info@sunselect.in'}</span>
+        <span>${franchise.email || 'Info@sunselect.in'}</span>
       </div>
       <div class="page-no">2</div>
     </div>
@@ -3661,7 +3664,9 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
       </table>
 
       <!-- Bottom Section: Bank Details on Left, Scan to Pay QR on Right -->
+      ${(hasBankDetails || bankQrCodeBase64) ? `
       <div class="proposal-bottom-wrap">
+        ${hasBankDetails ? `
         <div class="proposal-bank-col">
           <div class="proposal-bank-header">
             <h3 class="proposal-bank-title">Bank Details</h3>
@@ -3695,6 +3700,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
             ` : ''}
           </div>
         </div>
+        ` : ''}
 
         ${bankQrCodeBase64 ? `
         <div class="proposal-qr-col">
@@ -3708,6 +3714,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
         </div>
         ` : ''}
       </div>
+      ` : ''}
     </div>
 
     <div class="footer">
@@ -3727,7 +3734,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
           <polyline points="22,6 12,13 2,6"></polyline>
         </svg>
-        <span>${franchise.email || 'info@sunselect.in'}</span>
+        <span>${franchise.email || 'Info@sunselect.in'}</span>
       </div>
       <div class="page-no">3</div>
     </div>
@@ -3775,7 +3782,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
           <polyline points="22,6 12,13 2,6"></polyline>
         </svg>
-        <span>${franchise.email || 'info@sunselect.in'}</span>
+        <span>${franchise.email || 'Info@sunselect.in'}</span>
       </div>
       <div class="page-no">4</div>
     </div>
@@ -3830,7 +3837,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
           <polyline points="22,6 12,13 2,6"></polyline>
         </svg>
-        <span>${franchise.email || 'info@sunselect.in'}</span>
+        <span>${franchise.email || 'Info@sunselect.in'}</span>
       </div>
       <div class="page-no">5</div>
     </div>
@@ -3859,42 +3866,42 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
       <div class="savings-metrics-grid">
         <!-- Card 1: Payback Period -->
         <div class="savings-metric-card">
-          <img src="${getPaybackIconBase64()}" alt="Payback Period" class="savings-metric-icon" />
+          <img src="${getPaybackIconBase64()}" alt="Payback Period" class="savings-metric-icon" style="filter: brightness(0) saturate(100%) invert(48%) sepia(79%) saturate(520%) hue-rotate(95deg) brightness(92%) contrast(92%);" />
           <p class="savings-metric-title">Payback Period</p>
           <p class="savings-metric-value">${paybackYears} Years</p>
         </div>
 
         <!-- Card 2: Average Yearly Generation -->
         <div class="savings-metric-card">
-          <img src="${getAvgYearlyIconBase64()}" alt="Average Yearly Generation" class="savings-metric-icon" />
+          <img src="${getAvgYearlyIconBase64()}" alt="Average Yearly Generation" class="savings-metric-icon" style="filter: brightness(0) saturate(100%) invert(56%) sepia(89%) saturate(1200%) hue-rotate(8deg) brightness(95%) contrast(95%);" />
           <p class="savings-metric-title">Average Yearly Generation</p>
           <p class="savings-metric-value">${annualGeneration.toFixed(1)} Units</p>
         </div>
 
         <!-- Card 3: Average Annual Savings -->
         <div class="savings-metric-card">
-          <img src="${getAvgAnnualIconBase64()}" alt="Average Annual Savings" class="savings-metric-icon" />
+          <img src="${getAvgAnnualIconBase64()}" alt="Average Annual Savings" class="savings-metric-icon" style="filter: brightness(0) saturate(100%) invert(42%) sepia(90%) saturate(600%) hue-rotate(140deg) brightness(92%) contrast(95%);" />
           <p class="savings-metric-title">Average Annual Savings</p>
           <p class="savings-metric-value">Rs. ${annualSavings.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</p>
         </div>
 
         <!-- Card 4: Project Cost -->
         <div class="savings-metric-card">
-          <img src="${getProjectCostIconBase64()}" alt="Project Cost" class="savings-metric-icon" />
+          <img src="${getProjectCostIconBase64()}" alt="Project Cost" class="savings-metric-icon" style="filter: brightness(0) saturate(100%) invert(26%) sepia(91%) saturate(2200%) hue-rotate(218deg) brightness(92%) contrast(95%);" />
           <p class="savings-metric-title">Project Cost</p>
           <p class="savings-metric-value">Rs. ${Math.round(totalCost).toLocaleString('en-IN')}</p>
         </div>
 
         <!-- Card 5: Trees Saved -->
         <div class="savings-metric-card">
-          <img src="${getTreeSavedIconBase64()}" alt="Trees Saved" class="savings-metric-icon" />
+          <img src="${getTreeSavedIconBase64()}" alt="Trees Saved" class="savings-metric-icon" style="filter: brightness(0) saturate(100%) invert(35%) sepia(85%) saturate(650%) hue-rotate(100deg) brightness(90%) contrast(95%);" />
           <p class="savings-metric-title">Trees Saved</p>
           <p class="savings-metric-value">${treesSaved}</p>
         </div>
 
         <!-- Card 6: CO2 Reduction -->
         <div class="savings-metric-card">
-          <img src="${getCo2IconBase64()}" alt="Co2 Reduction" class="savings-metric-icon" />
+          <img src="${getCo2IconBase64()}" alt="Co2 Reduction" class="savings-metric-icon" style="filter: brightness(0) saturate(100%) invert(39%) sepia(93%) saturate(1500%) hue-rotate(178deg) brightness(95%) contrast(95%);" />
           <p class="savings-metric-title">Co2 Reduction</p>
           <p class="savings-metric-value">${co2Reduction} Tonnes</p>
         </div>
@@ -3924,7 +3931,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
           <polyline points="22,6 12,13 2,6"></polyline>
         </svg>
-        <span>${franchise.email || 'info@sunselect.in'}</span>
+        <span>${franchise.email || 'Info@sunselect.in'}</span>
       </div>
       <div class="page-no">6</div>
     </div>
@@ -3972,7 +3979,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
           <polyline points="22,6 12,13 2,6"></polyline>
         </svg>
-        <span>${franchise.email || 'info@sunselect.in'}</span>
+        <span>${franchise.email || 'Info@sunselect.in'}</span>
       </div>
       <div class="page-no">7</div>
     </div>
@@ -4040,7 +4047,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
           </div>
           <div class="closing-contact-text">
             <span class="closing-contact-field-label">E-Mail:</span>
-            <span class="closing-contact-field-value">${franchise.email || 'admin@sunselect.com'}</span>
+            <span class="closing-contact-field-value">${franchise.email || 'Info@sunselect.in'}</span>
           </div>
         </div>
 

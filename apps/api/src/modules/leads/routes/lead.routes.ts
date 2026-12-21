@@ -14,6 +14,7 @@ import {
     paginationSchema,
     cursorPaginationSchema,
     changeLeadStatusSchema,
+    bulkAssignLeadsSchema,
     exportLeadsSchema,
     validateLeadRequest,
 } from "../validators/lead.validator.js";
@@ -541,6 +542,13 @@ function createLeadRouter(): Router {
         requirePermission("LEADS", "can_edit"),
         validateLeadRequest(getByUidSchema),
         controller.restoreLead,
+    );
+
+    router.post(
+        "/bulk-assign",
+        requirePermission("LEADS", "can_edit"),
+        validateLeadRequest(bulkAssignLeadsSchema),
+        controller.bulkAssign,
     );
 
     router.get(

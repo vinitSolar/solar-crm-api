@@ -309,6 +309,14 @@ export class ProjectRepository {
         return result.rows.length > 0 ? this.getByUid(tenantUid, uid, client) : null;
     }
 
+    async getByUidWithDeleted(tenantUid: string, uid: string): Promise<{ uid: string } | null> {
+        const result = await this.pool.query(
+            `SELECT uid FROM projects WHERE uid::varchar = $1 AND tenant_uid::varchar = $2 LIMIT 1`,
+            [uid, tenantUid]
+        );
+        return result.rows[0] ?? null;
+    }
+
     async softDelete(tenantUid: string, uid: string, deletedBy: string): Promise<boolean> {
         const result = await this.pool.query(
             `UPDATE projects 
@@ -327,5 +335,38 @@ export class ProjectRepository {
             [updatedBy, uid, tenantUid]
         );
         return (result.rowCount ?? 0) > 0;
+    }
+
+    async hardDelete(tenantUid: string, uid: string): Promise<boolean> {
+        const client = await this.pool.connect();
+        try {
+            await client.query("BEGIN");
+            const safeDelete = async (sql: string, params: any[] = []) => {
+                await client.query("SAVEPOINT sp_del");
+                try {
+                    await client.query(sql, params);
+                    await client.query("RELEASE SAVEPOINT sp_del");
+                } catch {
+                    await client.query("ROLLBACK TO SAVEPOINT sp_del");
+                }
+            };
+            await safeDelete(`DELETE FROM project_milestone_documents WHERE project_uid::varchar = $1`, [uid]);
+            await safeDelete(`DELETE FROM project_installation_milestones WHERE project_uid::varchar = $1`, [uid]);
+            await safeDelete(`DELETE FROM project_subsidy_documents WHERE project_uid::varchar = $1`, [uid]);
+            await safeDelete(`DELETE FROM subsidy_trackers WHERE project_uid::varchar = $1`, [uid]);
+            await safeDelete(`DELETE FROM payments WHERE project_uid::varchar = $1`, [uid]);
+            await safeDelete(`DELETE FROM notes WHERE module_type = 'project' AND module_uid::varchar = $1`, [uid]);
+            const result = await client.query(
+                `DELETE FROM projects WHERE uid::varchar = $1 AND tenant_uid::varchar = $2`,
+                [uid, tenantUid]
+            );
+            await client.query("COMMIT");
+            return (result.rowCount ?? 0) > 0;
+        } catch (error) {
+            await client.query("ROLLBACK");
+            throw error;
+        } finally {
+            client.release();
+        }
     }
 }

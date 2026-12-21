@@ -82,7 +82,7 @@ export class MasterDocumentTypeService {
     contextUid: string,
     tenantUid?: string | null,
   ): Promise<IMasterDocumentTypeSafe[]> {
-    const types = await this.repository.getByModule(module, tenantUid);
+    const types = await this.repository.getByModule(module, tenantUid, undefined, true);
     const data = types.map(toMasterDocumentTypeSafe);
 
     if (this.associationRepository && (tenantUid || module === "product")) {
@@ -109,7 +109,7 @@ export class MasterDocumentTypeService {
       }
     }
 
-    return data;
+    return data.filter((type) => type.isActive === 1 || (type.files && type.files.length > 0));
   }
 
   async getAll(
@@ -262,6 +262,13 @@ export class MasterDocumentTypeService {
     }
     if (existing.isRequired === 1) {
       throw new CustomError("Required document types cannot be deleted.", 400);
+    }
+    const hasDocs = await this.repository.hasUploadedDocuments(uid);
+    if (hasDocs) {
+      throw new CustomError(
+        "Cannot delete this document type because documents have already been uploaded for it. Please mark it as inactive instead.",
+        400,
+      );
     }
 
     const success = await this.repository.softDelete(uid, deletedBy);

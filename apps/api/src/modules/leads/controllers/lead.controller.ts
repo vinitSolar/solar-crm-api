@@ -160,6 +160,24 @@ export class LeadController {
         }
     };
 
+    bulkAssign = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const authReq = req as IAuthenticatedRequest;
+            const tenantUid = authReq.tenantUid;
+            const userUid = authReq.user.uid;
+            const { leadUids, assignedTo } = req.body;
+
+            const result = await this.service.bulkAssignLeads(tenantUid, leadUids, assignedTo, userUid);
+            res.status(200).json({
+                success: true,
+                message: `${result.updatedCount} lead${result.updatedCount === 1 ? "" : "s"} assigned successfully`,
+                data: result,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
     archiveLead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const authReq = req as IAuthenticatedRequest;

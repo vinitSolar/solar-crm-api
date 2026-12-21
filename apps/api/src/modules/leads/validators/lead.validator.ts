@@ -115,7 +115,6 @@ const leadBodyBase = {
 /** Fields that are required when isDraft is false (normal lead creation) */
 const CREATE_REQUIRED_FIELDS: { key: string; label: string }[] = [
     { key: "firstName", label: "First name is required" },
-    { key: "lastName", label: "Last name is required" },
     { key: "mobileNumber", label: "Mobile number is required" },
     { key: "address", label: "Address is required" },
     { key: "state", label: "State is required" },
@@ -201,6 +200,13 @@ export const changeLeadStatusSchema = z.object({
     }),
     body: z.object({
         statusUid: z.string({ message: "Status UID is required" }).uuid("Invalid lead status UID format"),
+    }).strict(),
+});
+
+export const bulkAssignLeadsSchema = z.object({
+    body: z.object({
+        leadUids: z.array(z.string().uuid("Invalid lead UID format")).min(1, "At least one lead must be selected"),
+        assignedTo: z.string({ message: "Assignee UID is required" }).uuid("Invalid assignee UID format"),
     }).strict(),
 });
 

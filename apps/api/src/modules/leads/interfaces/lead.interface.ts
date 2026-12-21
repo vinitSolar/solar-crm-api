@@ -35,6 +35,13 @@ export interface ILeadStatus {
     deletedBy: string | null;
 }
 
+export interface ILeadStatusHistoryEntry {
+    fromStatusUid: string | null;
+    toStatusUid: string;
+    updatedAt: string;
+    updatedBy: string | null;
+}
+
 export interface ILead {
     id: string;
     uid: string;
@@ -94,6 +101,7 @@ export interface ILead {
     isSurveyDone?: boolean | number | null;
     hasSurvey?: boolean | number | null;
     hasCompletedProject?: boolean | number | null;
+    statusHistory?: ILeadStatusHistoryEntry[];
 }
 
 export interface ILeadFilter {
@@ -219,6 +227,7 @@ export interface ILeadSafe {
     isSurveyDone?: boolean | number | null;
     hasSurvey?: boolean | number | null;
     hasCompletedProject?: boolean;
+    statusHistory?: ILeadStatusHistoryEntry[];
 }
 
 export interface ILeadSourceSafe {

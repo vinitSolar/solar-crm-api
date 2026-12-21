@@ -129,14 +129,16 @@ export class MasterDocumentTypeRepository {
     module: string,
     tenantUid?: string | null,
     client?: PoolClient,
+    includeInactive = false,
   ): Promise<IMasterDocumentType[]> {
     const executor = client || this.pool;
+    const activeFilter = includeInactive ? "" : "AND mdt.is_active = 1";
     const query = `
             SELECT ${DOC_TYPE_COLUMNS}
             FROM master_document_types mdt
             WHERE $1 = ANY(mdt.applicable_modules)
               AND mdt.is_deleted = 0
-              AND mdt.is_active = 1
+              ${activeFilter}
               AND (mdt.tenant_uid IS NULL OR mdt.tenant_uid = $2)
             ORDER BY mdt.sort_order ASC, mdt.name ASC
         `;
@@ -320,6 +322,18 @@ export class MasterDocumentTypeRepository {
     return result.rows.length > 0
       ? (result.rows[0] as IMasterDocumentType)
       : null;
+  }
+
+  async hasUploadedDocuments(
+    documentTypeUid: string,
+    client?: PoolClient,
+  ): Promise<boolean> {
+    const executor = client || this.pool;
+    const result = await executor.query(
+      `SELECT 1 FROM master_documents WHERE document_type_uid = $1 AND is_deleted = 0 LIMIT 1`,
+      [documentTypeUid],
+    );
+    return (result.rowCount ?? 0) > 0;
   }
 
   async softDelete(

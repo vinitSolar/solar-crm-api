@@ -196,6 +196,23 @@ export class ProjectController {
         }
     };
 
+    permanentDeleteProject = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const authReq = req as IAuthenticatedRequest;
+            const tenantUid = authReq.tenantUid;
+            const uid = req.params.uid as string;
+
+            await this.service.permanentDeleteProject(tenantUid, uid);
+            res.status(200).json({
+                success: true,
+                message: PROJECT_MESSAGES.DELETED,
+                data: {},
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
     // --- INSTALLATION MILESTONES ---
 
     getProjectMilestones = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

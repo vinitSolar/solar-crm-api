@@ -478,10 +478,17 @@ export class ProjectService {
         });
     }
 
+    async permanentDeleteProject(tenantUid: string, uid: string): Promise<void> {
+        const deleted = await this.repository.hardDelete(tenantUid, uid);
+        if (!deleted) {
+            throw new CustomError(PROJECT_MESSAGES.NOT_FOUND, 404);
+        }
+    }
+
     // --- INSTALLATION MILESTONES ---
 
     async getProjectMilestones(tenantUid: string, projectUid: string) {
-        const project = await this.repository.getByUid(tenantUid, projectUid);
+        const project = await this.repository.getByUidWithDeleted(tenantUid, projectUid);
         if (!project) throw new CustomError(PROJECT_MESSAGES.NOT_FOUND, 404);
 
         // Sync any new installation milestone templates created after project was generated

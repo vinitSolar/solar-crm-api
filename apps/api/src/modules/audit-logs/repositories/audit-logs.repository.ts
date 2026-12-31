@@ -156,19 +156,19 @@ export class AuditLogRepository {
         }
 
         if (filters?.recordUid) {
-            whereClauses.push(`al.record_uid = $${valueIndex}`);
+            whereClauses.push(`al.record_uid::varchar = $${valueIndex}`);
             values.push(filters.recordUid);
             valueIndex++;
         }
 
         if (filters?.tenantUid) {
-            whereClauses.push(`al.tenant_uid = $${valueIndex}`);
+            whereClauses.push(`al.tenant_uid::varchar = $${valueIndex}`);
             values.push(filters.tenantUid);
             valueIndex++;
         }
 
         if (filters?.createdBy) {
-            whereClauses.push(`al.created_by = $${valueIndex}`);
+            whereClauses.push(`al.created_by::varchar = $${valueIndex}`);
             values.push(filters.createdBy);
             valueIndex++;
         }
@@ -205,8 +205,8 @@ export class AuditLogRepository {
 
         const baseFrom = `
             FROM audit_logs al
-            LEFT JOIN users u ON al.created_by = u.uid
-            LEFT JOIN tenants t ON al.tenant_uid = t.uid
+            LEFT JOIN users u ON al.created_by::varchar = u.uid::varchar
+            LEFT JOIN tenants t ON al.tenant_uid::varchar = t.uid::varchar
         `;
 
         const countQuery = `SELECT COUNT(*) ${baseFrom} WHERE ${whereString}`;
@@ -228,7 +228,7 @@ export class AuditLogRepository {
     }
 
     async getFilterOptions(scopedTenantUid: string | null, isHeadOffice: boolean): Promise<IAuditLogFiltersMeta> {
-        const tenantWhere = scopedTenantUid ? `WHERE tenant_uid = $1` : "";
+        const tenantWhere = scopedTenantUid ? `WHERE tenant_uid::varchar = $1` : "";
         const tenantParams = scopedTenantUid ? [scopedTenantUid] : [];
 
         const [modulesRes, actionsRes, actorsRes, tenantsRes] = await Promise.all([
@@ -250,8 +250,8 @@ export class AuditLogRepository {
                     ) AS name,
                     COALESCE(u.email, '') AS email
                  FROM audit_logs al
-                 JOIN users u ON al.created_by = u.uid
-                 ${scopedTenantUid ? "WHERE al.tenant_uid = $1" : ""}
+                 JOIN users u ON al.created_by::varchar = u.uid::varchar
+                 ${scopedTenantUid ? "WHERE al.tenant_uid::varchar = $1" : ""}
                  ORDER BY name ASC`,
                 tenantParams,
             ),

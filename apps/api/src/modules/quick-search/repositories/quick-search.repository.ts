@@ -310,7 +310,7 @@ export class QuickSearchRepository {
                 `SELECT EXISTS (
                     SELECT 1 FROM site_surveys ss WHERE ss.lead_uid = $1 AND ss.tenant_uid = $2 AND ss.is_deleted = 0 AND (ss.assigned_to = $3 OR ss.created_by = $3)
                  ) OR EXISTS (
-                    SELECT 1 FROM projects p WHERE p.lead_uid::varchar = $1 AND p.tenant_uid::varchar = $2 AND p.is_deleted = 0 AND (p.project_manager_uid::varchar = $3 OR p.created_by = $3)
+                    SELECT 1 FROM projects p WHERE p.lead_uid::varchar = $1 AND p.tenant_uid::varchar = $2 AND p.is_deleted = 0 AND (p.project_manager_uid::varchar = $3 OR p.created_by::varchar = $3)
                  ) AS ok`,
                 [resolvedLeadUid, tenantUid, userUid],
             );
@@ -341,7 +341,7 @@ export class QuickSearchRepository {
                           COALESCE((SELECT COUNT(*)::int FROM project_installation_milestones pim WHERE pim.project_uid::varchar = p.uid::varchar AND pim.is_deleted = 0 AND pim.status = 1), 0) AS "inProgressMilestones",
                           p.created_at AS "createdAt"
                       FROM projects p
-                      LEFT JOIN project_statuses ps ON p.project_status_uid = ps.uid
+                      LEFT JOIN project_statuses ps ON p.project_status_uid::varchar = ps.uid::varchar
                       LEFT JOIN users u ON p.project_manager_uid::varchar = u.uid
                       LEFT JOIN users cu ON p.created_by::varchar = cu.uid
                       LEFT JOIN leads l ON p.lead_uid::varchar = l.uid

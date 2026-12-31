@@ -135,11 +135,14 @@ export function getDefaultPermissionForFranchiseRole(
 
     switch (roleName) {
         case "Franchise Owner(Admin)": {
-            if (["DASHBOARD", "LEADS", "SURVEYS", "QUOTATIONS", "PROJECTS", "PAYMENTS", "SUBSIDY_TRACKER", "FOLLOW_UPS"].includes(code)) {
+            if (["DASHBOARD", "LEADS", "SURVEYS", "QUOTATIONS", "PROJECTS", "PAYMENTS", "SUBSIDY_TRACKER", "FOLLOW_UPS", "CALENDAR"].includes(code)) {
                 return { canView: 1, canCreate: 1, canEdit: 1, canDelete: 1, canSetting: 0 };
             }
             if (["USERS", "ROLES"].includes(code)) {
                 return { canView: 1, canCreate: 1, canEdit: 1, canDelete: 1, canSetting: 1 };
+            }
+            if (code === "AUDIT_LOGS") {
+                return { canView: 1, canCreate: 0, canEdit: 0, canDelete: 0, canSetting: 1 };
             }
             if (["PRODUCTS", "PACKAGES"].includes(code)) {
                 return { canView: 1, canCreate: 0, canEdit: 0, canDelete: 0, canSetting: 0 };
@@ -151,7 +154,7 @@ export function getDefaultPermissionForFranchiseRole(
             if (code === "DASHBOARD" || code === "PROJECTS" || code === "SUBSIDY_TRACKER" || code === "PRODUCTS" || code === "PACKAGES" || code === "USERS") {
                 return { canView: 1, canCreate: 0, canEdit: 0, canDelete: 0, canSetting: 0 };
             }
-            if (code === "LEADS" || code === "QUOTATIONS" || code === "FOLLOW_UPS") {
+            if (code === "LEADS" || code === "QUOTATIONS" || code === "FOLLOW_UPS" || code === "CALENDAR") {
                 return { canView: 1, canCreate: 1, canEdit: 1, canDelete: 0, canSetting: 0 };
             }
             if (code === "SURVEYS" || code === "PAYMENTS") {
@@ -164,7 +167,7 @@ export function getDefaultPermissionForFranchiseRole(
             if (code === "DASHBOARD" || code === "LEADS" || code === "PROJECTS" || code === "SUBSIDY_TRACKER" || code === "USERS") {
                 return { canView: 1, canCreate: 0, canEdit: 0, canDelete: 0, canSetting: 0 };
             }
-            if (code === "SURVEYS") {
+            if (code === "SURVEYS" || code === "CALENDAR") {
                 return { canView: 1, canCreate: 1, canEdit: 1, canDelete: 0, canSetting: 0 };
             }
             return NO_PERMISSION;
@@ -184,7 +187,7 @@ export function getDefaultPermissionForFranchiseRole(
             if (code === "DASHBOARD" || code === "PRODUCTS" || code === "PACKAGES" || code === "USERS") {
                 return { canView: 1, canCreate: 0, canEdit: 0, canDelete: 0, canSetting: 0 };
             }
-            if (code === "LEADS" || code === "SURVEYS" || code === "PROJECTS") {
+            if (code === "LEADS" || code === "SURVEYS" || code === "PROJECTS" || code === "CALENDAR") {
                 return { canView: 1, canCreate: 0, canEdit: 1, canDelete: 0, canSetting: 0 };
             }
             if (code === "QUOTATIONS" || code === "PAYMENTS" || code === "SUBSIDY_TRACKER") {

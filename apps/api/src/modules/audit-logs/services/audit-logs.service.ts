@@ -3,7 +3,8 @@ import type {
     IAuditLogPayload, 
     IAuditLogUpdatePayload, 
     IAuditLogListRequest,
-    IAuditLog
+    IAuditLog,
+    IAuditLogFiltersMeta
 } from "../types/audit-logs.types.js";
 import { AUDIT_LOG_ACTIONS } from "../constants/audit-logs.constants.js";
 import { logger } from "@packages/logger/index.js";
@@ -108,5 +109,30 @@ export class AuditLogService {
      */
     async getLogs(request: IAuditLogListRequest): Promise<{ logs: IAuditLog[], total: number }> {
         return await this.repository.list(request);
+    }
+
+    /**
+     * Get paginated audit logs scoped by tenant (non-Head Office users are restricted to their own tenant)
+     */
+    async getLogsForUser(tenantUid: string, request: IAuditLogListRequest): Promise<{ logs: IAuditLog[], total: number }> {
+        const tenantType = await this.repository.getTenantType(tenantUid);
+        const isHeadOffice = tenantType === 0;
+        const scopedFilters = {
+            ...request.filters,
+            ...(!isHeadOffice ? { tenantUid } : {}),
+        };
+        return await this.repository.list({
+            ...request,
+            filters: scopedFilters,
+        });
+    }
+
+    /**
+     * Get distinct modules, actions, actors, and (for Head Office) tenants for filter dropdowns
+     */
+    async getFilterOptions(tenantUid: string): Promise<IAuditLogFiltersMeta> {
+        const tenantType = await this.repository.getTenantType(tenantUid);
+        const isHeadOffice = tenantType === 0;
+        return await this.repository.getFilterOptions(isHeadOffice ? null : tenantUid, isHeadOffice);
     }
 }

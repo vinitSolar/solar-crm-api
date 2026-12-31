@@ -54,9 +54,19 @@ export class UserService {
             currentUser.firstName = "My Self";
             currentUser.lastName = "";
             dtos.unshift(currentUser);
-        } else if (!hasCapabilityFilter || (isSingleCapabilityFilter && dtos.length === 0)) {
+        } else {
             const currentUser = await this.userRepository.getUserByUid(currentUserUid, tenantUid);
-            if (currentUser && currentUser.isDeleted !== 1 && currentUser.isActive === 1) {
+            const isAdminOrOwner = Boolean(
+                currentUser &&
+                (currentUser.isOwner === 1 ||
+                    ["Master", "Franchise Owner(Admin)"].includes(String(currentUser.roleName || "").trim())),
+            );
+            if (
+                currentUser &&
+                currentUser.isDeleted !== 1 &&
+                currentUser.isActive === 1 &&
+                (!hasCapabilityFilter || isAdminOrOwner || (isSingleCapabilityFilter && dtos.length === 0))
+            ) {
                 const currentUserDto = toUserDTO(currentUser);
                 currentUserDto.firstName = "My Self";
                 currentUserDto.lastName = "";

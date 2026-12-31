@@ -11,6 +11,9 @@ export interface IAuditLog {
     userAgent: string | null;
     createdAt: Date;
     createdBy: string | null;
+    actorName?: string | null;
+    actorEmail?: string | null;
+    tenantName?: string | null;
 }
 
 export interface IAuditLogPayload {
@@ -41,18 +44,26 @@ export interface IAuditLogUpdatePayload {
 }
 
 export interface IAuditLogFilter {
-    module?: string;
-    recordUid?: string;
-    tenantUid?: string;
-    createdBy?: string;
-    action?: string;
-    startDate?: string;
-    endDate?: string;
+    module?: string | undefined;
+    recordUid?: string | undefined;
+    tenantUid?: string | undefined;
+    createdBy?: string | undefined;
+    action?: string | undefined;
+    startDate?: string | undefined;
+    endDate?: string | undefined;
 }
 
 export interface IAuditLogListRequest {
-    page?: number;
-    limit?: number;
-    search?: string;
-    filters?: IAuditLogFilter;
+    page?: number | undefined;
+    limit?: number | undefined;
+    search?: string | undefined;
+    filters?: IAuditLogFilter | undefined;
+}
+
+export interface IAuditLogFiltersMeta {
+    isHeadOffice: boolean;
+    modules: string[];
+    actions: string[];
+    actors: Array<{ uid: string; name: string; email: string }>;
+    tenants: Array<{ uid: string; name: string; type: number }>;
 }

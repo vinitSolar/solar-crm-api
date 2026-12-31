@@ -19,6 +19,7 @@ export async function seed(pool: Pool) {
         { name: "Dashboard", code: "DASHBOARD", route: "/dashboard", icon: "LayoutDashboard", sortOrder: 1, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 0 } },
         { name: "Leads", code: "LEADS", route: "/leads", icon: "Users", sortOrder: 10, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 0 } },
         { name: "Follow Ups", code: "FOLLOW_UPS", route: "/follow-ups", icon: "CalendarClock", sortOrder: 15, permissions: { view: 1, create: 1, edit: 1, delete: 0, setting: 0 } },
+        { name: "Schedule Calendar", code: "CALENDAR", route: "/calendar", icon: "CalendarRange", sortOrder: 18, permissions: { view: 1, create: 1, edit: 1, delete: 0, setting: 0 } },
         { name: "Site Surveys", code: "SURVEYS", route: "/surveys", icon: "ClipboardList", sortOrder: 20, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 0 } },
         { name: "Quotations", code: "QUOTATIONS", route: "/quotations", icon: "FileText", sortOrder: 30, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 0 } },
         { name: "Projects", code: "projects", route: "/projects", icon: "Briefcase", sortOrder: 40, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 0 } },
@@ -46,6 +47,7 @@ export async function seed(pool: Pool) {
         { name: "Subsidy Document Types", code: "SUBSIDY_DOCUMENT_TYPES", route: "/subsidy-document-types", icon: "Files", sortOrder: 250, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 1 } },
         { name: "Subsidy Trackers", code: "subsidy_tracker", route: "/subsidy-trackers", icon: "FileSpreadsheet", sortOrder: 270, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 0 } },
         { name: "Bank Details", code: "BANK_DETAILS", route: "/settings/bank-details", icon: "Landmark", sortOrder: 280, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 1 } },
+        { name: "Audit Logs", code: "AUDIT_LOGS", route: "/settings/audit-logs", icon: "History", sortOrder: 290, permissions: { view: 1, create: 1, edit: 1, delete: 1, setting: 1 } },
     ];
 
     try {
@@ -62,9 +64,9 @@ export async function seed(pool: Pool) {
         `);
 
         const webVisibleCodes = new Set([
-            "DASHBOARD", "LEADS", "FOLLOW_UPS", "SURVEYS", "PROJECTS", "PAYMENTS", "SUBSIDY_TRACKER", "FRANCHISES",
+            "DASHBOARD", "LEADS", "FOLLOW_UPS", "CALENDAR", "SURVEYS", "PROJECTS", "PAYMENTS", "SUBSIDY_TRACKER", "FRANCHISES",
             "USERS", "ROLES", "LEAD_SOURCES", "LEAD_STATUSES", "PROJECT_STATUSES", "INSTALLATION_MILESTONES",
-            "PRODUCTS", "SUBSIDIES", "QUOTATION_MASTERS", "DOCUMENT_TYPES", "BANK_DETAILS",
+            "PRODUCTS", "SUBSIDIES", "QUOTATION_MASTERS", "DOCUMENT_TYPES", "BANK_DETAILS", "AUDIT_LOGS",
         ]);
         const mobileVisibleCodes = new Set([
             "LEADS", "FOLLOW_UPS", "SURVEYS", "QUOTATIONS", "PROJECTS", "FRANCHISES",

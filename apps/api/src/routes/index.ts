@@ -31,6 +31,7 @@ import { createWhatsAppRouter } from "../modules/whatsapp/index.js";
 import { automationRoutes } from "../modules/automation/index.js";
 import { customerHistoryRoutes } from "../modules/customer-history/index.js";
 import { dashboardRoutes } from "../modules/dashboard/index.js";
+import { quickSearchRoutes } from "../modules/quick-search/index.js";
 
 const apiRouter = Router();
 const { apiRouter: whatsappApiRouter } = createWhatsAppRouter();
@@ -72,5 +73,6 @@ apiRouter.use("/whatsapp", whatsappApiRouter);
 apiRouter.use("/automation", automationRoutes);
 apiRouter.use("/customer-histories", customerHistoryRoutes);
 apiRouter.use("/dashboard", dashboardRoutes);
+apiRouter.use("/quick-search", quickSearchRoutes);
 
 export default apiRouter;

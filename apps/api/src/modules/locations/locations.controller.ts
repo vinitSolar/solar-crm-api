@@ -36,6 +36,14 @@ export class LocationsController {
         return res.status(200).json({ success: true, message: 'Cities retrieved successfully', data: cities });
     });
 
+    public getCities = asyncHandler(async (req: Request, res: Response) => {
+        const stateUid = typeof req.query.stateUid === 'string' && req.query.stateUid.trim()
+            ? req.query.stateUid.trim()
+            : undefined;
+        const cities = await locationsService.getCities(stateUid);
+        return res.status(200).json({ success: true, message: 'Cities retrieved successfully', data: cities });
+    });
+
     public getLocationByPincode = asyncHandler(async (req: Request, res: Response) => {
         const pincode = parseInt(req.params.pincode as string, 10);
         if (isNaN(pincode)) {

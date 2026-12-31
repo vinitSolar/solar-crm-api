@@ -22,6 +22,11 @@ export class LocationsService {
         return getOrSetCache(`cache:locations:cities:dist:${districtUid}`, ONE_DAY_SECONDS, () => locationsRepository.getCitiesByDistrict(districtUid));
     }
 
+    public async getCities(stateUid?: string): Promise<Array<{ name: string; state_uid: string; state_name: string }>> {
+        const key = stateUid ? `cache:locations:cities-unique:state:${stateUid}` : 'cache:locations:cities-unique:all';
+        return getOrSetCache(key, ONE_DAY_SECONDS, () => locationsRepository.getCities(stateUid));
+    }
+
     public async getLocationByPincode(pincode: number): Promise<any> {
         return getOrSetCache(`cache:locations:pincode:${pincode}`, ONE_WEEK_SECONDS, () => locationsRepository.getLocationByPincode(pincode));
     }

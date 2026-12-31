@@ -30,6 +30,26 @@ router.get('/states', locationsController.getStates);
 
 /**
  * @swagger
+ * /api/v1/locations/cities:
+ *   get:
+ *     summary: Get unique cities (optionally filtered by stateUid)
+ *     tags: [Locations]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: stateUid
+ *         required: false
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved cities
+ */
+router.get('/cities', locationsController.getCities);
+
+/**
+ * @swagger
  * /api/v1/locations/states/{uid}/districts:
  *   get:
  *     summary: Get districts by state ID

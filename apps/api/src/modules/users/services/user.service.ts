@@ -44,6 +44,7 @@ export class UserService {
         const dtos = eligibleUsers.map(toUserDTO);
 
         const hasCapabilityFilter = canSiteSurvey === 1 || canInstallation === 1 || canSale === 1;
+        const isSingleCapabilityFilter = [canSale, canInstallation, canSiteSurvey].filter((flag) => flag === 1).length === 1;
 
         const currentUserIndex = dtos.findIndex(u => u.uid === currentUserUid);
         if (currentUserIndex !== -1) {
@@ -53,7 +54,7 @@ export class UserService {
             currentUser.firstName = "My Self";
             currentUser.lastName = "";
             dtos.unshift(currentUser);
-        } else if (!hasCapabilityFilter) {
+        } else if (!hasCapabilityFilter || (isSingleCapabilityFilter && dtos.length === 0)) {
             const currentUser = await this.userRepository.getUserByUid(currentUserUid, tenantUid);
             if (currentUser && currentUser.isDeleted !== 1 && currentUser.isActive === 1) {
                 const currentUserDto = toUserDTO(currentUser);

@@ -1399,7 +1399,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
     franchise.city,
     franchise.state ? `${franchise.state}${franchise.pinCode ? ` - ${franchise.pinCode}` : ''}` : franchise.pinCode
   ].filter(Boolean);
-  const franchiseAddressStr = franchiseAddressParts.join(', ') || 'Notus IT Park, Sarabhai campus, 8th Floor, C Square, Besides, Alembic Rd, Vadodara, Gujarat 390023';
+  const franchiseAddressStr = franchiseAddressParts.join(', ') || 'MOJO-365, Notus IT Park, Sarabhai campus, 8th Floor, C Square, Besides, Alembic Rd, Vadodara, Gujarat 390023';
 
   let packageDisplay = 'Residential';
   if (quotation.packageName) {
@@ -2401,9 +2401,9 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
 
   .bom-card-tag{
     position:absolute;
-    bottom:-6px;
+    bottom:-5px;
     left:20px;
-    background:transparent;
+    background:#ffffff;
     padding:0 7px;
     font-weight:700;
     font-size:10px;
@@ -2673,7 +2673,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   }
   .bom-density-normal .bom-card-tag{
     font-size:10px;
-    bottom:-6px;
+    bottom:-4px;
     left:20px;
     font-weight:700;
   }
@@ -2752,7 +2752,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   }
   .bom-density-compact .bom-card-tag{
     font-size:9px;
-    bottom:-5.5px;
+    bottom:-3.5px;
   }
   .bom-density-compact .bom-field-label,
   .bom-density-compact .bom-db-lbl,
@@ -2830,7 +2830,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   }
   .bom-density-ultra .bom-card-tag{
     font-size:8px;
-    bottom:-5px;
+    bottom:-3px;
     padding:0 5px;
   }
   .bom-density-ultra .bom-field-label,
@@ -2910,7 +2910,7 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   }
   .bom-density-micro .bom-card-tag{
     font-size:7px;
-    bottom:-4px;
+    bottom:-2.5px;
     padding:0 4px;
   }
   .bom-density-micro .bom-field-label,
@@ -3108,10 +3108,10 @@ export function generateQuotationHtmlV3(data: IQuotationPdfData): string {
   /* House, Family & Footer Banner from finalpage.png */
   .closing-foreground-img{
     position:absolute;
-    bottom:0;
-    left:0;
-    width:100%;
-    height:163mm;
+    bottom:-4.8mm;
+    left:-2.6mm;
+    width:calc(100% + 5.2mm);
+    height:167.8mm;
     object-fit:fill;
     display:block;
     z-index:15;

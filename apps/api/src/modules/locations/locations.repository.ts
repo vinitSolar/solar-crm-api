@@ -42,6 +42,38 @@ export class LocationsRepository {
         return result.rows;
     }
 
+    public async getCities(stateUid?: string): Promise<Array<{ name: string; state_uid: string; state_name: string }>> {
+        const params: string[] = [];
+        let stateFilter = '';
+        if (stateUid) {
+            params.push(stateUid);
+            stateFilter = 'WHERE s.uid = $1';
+        }
+        const query = `
+            SELECT DISTINCT ON (s.uid, LOWER(TRIM(src.city_name)))
+                TRIM(src.city_name) AS name,
+                s.uid AS state_uid,
+                s.name AS state_name
+            FROM (
+                SELECT state_uid, block AS city_name
+                FROM cities
+                WHERE block IS NOT NULL AND TRIM(block) != ''
+                UNION ALL
+                SELECT state_uid, name AS city_name
+                FROM districts
+                WHERE name IS NOT NULL AND TRIM(name) != ''
+            ) src
+            INNER JOIN states s ON s.uid = src.state_uid
+            ${stateFilter}
+            ${stateFilter ? 'AND' : 'WHERE'} UPPER(TRIM(src.city_name)) NOT IN ('NA', 'N/A', 'NULL', '-')
+            ORDER BY s.uid, LOWER(TRIM(src.city_name)), TRIM(src.city_name) ASC;
+        `;
+        const result = await pool.query(query, params);
+        return (result.rows as Array<{ name: string; state_uid: string; state_name: string }>).sort((a, b) =>
+            a.name.localeCompare(b.name),
+        );
+    }
+
     public async getLocationByPincode(pincode: number): Promise<any> {
         const query = `
             SELECT 

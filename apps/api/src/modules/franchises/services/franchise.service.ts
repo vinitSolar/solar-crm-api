@@ -78,6 +78,7 @@ export class FranchiseService {
 
     async checkAvailability(params: {
         code?: string;
+        franchiseCode?: string;
         franchiseEmail?: string;
         franchiseMobile?: string;
         ownerEmail?: string;
@@ -87,10 +88,11 @@ export class FranchiseService {
         excludeUid?: string;
     }): Promise<{ fieldErrors: Record<string, string> }> {
         const fieldErrors: Record<string, string> = {};
-        const excludeUid = params.excludeUid?.trim();
+        const excludeUid = params.excludeUid?.trim() || undefined;
+        const codeValue = (params.code ?? params.franchiseCode)?.trim();
 
-        if (params.code?.trim() && !excludeUid) {
-            const existingCode = await this.franchiseRepository.findTenantByCode(params.code.trim().toUpperCase());
+        if (codeValue && !excludeUid) {
+            const existingCode = await this.franchiseRepository.findTenantByCode(codeValue.toUpperCase());
             if (existingCode && existingCode.isDeleted === 0) {
                 fieldErrors.franchiseCode = "A franchise with this code already exists.";
             }
@@ -192,26 +194,21 @@ export class FranchiseService {
             }
         }
 
-        if (data.business?.gstNumber?.trim()) {
-            const existingGst = await this.franchiseRepository.findBusinessByGstNumber(data.business.gstNumber.trim());
-            if (existingGst) {
-                throw new CustomError("This GST number is already registered to another franchise.", 409);
-            }
+        const businessFieldErrors = await this.validateUniqueBusinessIdentifiers(data.business);
+        if (businessFieldErrors.length > 0) {
+            throw new CustomError(businessFieldErrors[0]!.message, 409, businessFieldErrors);
         }
 
-        if (data.business?.panNumber?.trim()) {
-            const existingPan = await this.franchiseRepository.findBusinessByPanNumber(data.business.panNumber.trim());
-            if (existingPan) {
-                throw new CustomError("This PAN number is already registered to another franchise.", 409);
-            }
-        }
-
-        if (data.business?.cinNumber?.trim()) {
-            const existingCin = await this.franchiseRepository.findBusinessByCinNumber(data.business.cinNumber.trim());
-            if (existingCin) {
-                throw new CustomError("This CIN / Consumer number is already registered to another franchise.", 409);
-            }
-        }
+        const normalizedBusiness = data.business
+            ? {
+                  ...data.business,
+                  gstNumber: data.business.gstNumber.trim().toUpperCase(),
+                  panNumber: data.business.panNumber.trim().toUpperCase(),
+                  ...(data.business.cinNumber !== undefined
+                      ? { cinNumber: data.business.cinNumber.trim().toUpperCase() }
+                      : {}),
+              }
+            : data.business;
 
         const client = await this.pool.connect();
 
@@ -235,7 +232,7 @@ export class FranchiseService {
             const ownerDetails = await this.franchiseRepository.createOwnerDetails(client, tenant.uid, data.owner, createdBy);
             logger.info("FranchiseService.createFranchise — owner details created", { tenantUid: tenant.uid });
 
-            await this.franchiseRepository.createBusinessDetails(client, tenant.uid, data.business, createdBy);
+            await this.franchiseRepository.createBusinessDetails(client, tenant.uid, normalizedBusiness, createdBy);
             logger.info("FranchiseService.createFranchise — business details created", { tenantUid: tenant.uid });
 
             if (data.serviceAreaCityUids && data.serviceAreaCityUids.length > 0) {
@@ -362,12 +359,59 @@ export class FranchiseService {
 
     // ─── Update ─────────────────────────────────────────────────────
 
+    private async validateUniqueBusinessIdentifiers(
+        business: { gstNumber?: string; panNumber?: string; cinNumber?: string } | undefined,
+        excludeUid?: string,
+    ): Promise<Array<{ field: string; message: string }>> {
+        const errors: Array<{ field: string; message: string }> = [];
+        if (!business) return errors;
+
+        if (business.gstNumber?.trim()) {
+            const existingGst = await this.franchiseRepository.findBusinessByGstNumber(business.gstNumber.trim());
+            if (existingGst && existingGst.tenantUid !== excludeUid) {
+                errors.push({
+                    field: "businessGstNumber",
+                    message: "This GST number is already registered to another franchise.",
+                });
+            }
+        }
+
+        if (business.panNumber?.trim()) {
+            const existingPan = await this.franchiseRepository.findBusinessByPanNumber(business.panNumber.trim());
+            if (existingPan && existingPan.tenantUid !== excludeUid) {
+                errors.push({
+                    field: "businessPanNumber",
+                    message: "This PAN number is already registered to another franchise.",
+                });
+            }
+        }
+
+        if (business.cinNumber?.trim()) {
+            const existingCin = await this.franchiseRepository.findBusinessByCinNumber(business.cinNumber.trim());
+            if (existingCin && existingCin.tenantUid !== excludeUid) {
+                errors.push({
+                    field: "businessCinNumber",
+                    message: "This CIN / Consumer number is already registered to another franchise.",
+                });
+            }
+        }
+
+        return errors;
+    }
+
     async updateFranchise(uid: string, data: IUpdateFranchiseRequest, updatedBy: string): Promise<IFranchiseDetail> {
         logger.info("FranchiseService.updateFranchise", { uid });
 
         const existingTenant = await this.franchiseRepository.getFranchiseByUid(uid);
         if (!existingTenant) {
             throw new CustomError(FRANCHISE_MESSAGES.NOT_FOUND, 404);
+        }
+
+        if (data.business) {
+            const businessFieldErrors = await this.validateUniqueBusinessIdentifiers(data.business, uid);
+            if (businessFieldErrors.length > 0) {
+                throw new CustomError(businessFieldErrors[0]!.message, 409, businessFieldErrors);
+            }
         }
 
         const client = await this.pool.connect();
@@ -439,7 +483,13 @@ export class FranchiseService {
             }
 
             if (data.business) {
-                await this.franchiseRepository.updateBusinessDetails(client, uid, data.business, updatedBy);
+                const normalizedBusiness = {
+                    ...data.business,
+                    ...(data.business.gstNumber !== undefined ? { gstNumber: data.business.gstNumber.trim().toUpperCase() } : {}),
+                    ...(data.business.panNumber !== undefined ? { panNumber: data.business.panNumber.trim().toUpperCase() } : {}),
+                    ...(data.business.cinNumber !== undefined ? { cinNumber: data.business.cinNumber.trim().toUpperCase() } : {}),
+                };
+                await this.franchiseRepository.updateBusinessDetails(client, uid, normalizedBusiness, updatedBy);
             }
 
             // Service Areas Update
